@@ -23,4 +23,24 @@ export type PageInfo = {
   url: string;
   hostname: string;
   supported: boolean;
+  tabId?: number;
+};
+
+export type ContextSummary = {
+  id: string;
+  title: string;
+  subject: string;
+  member_ids: string[];
+};
+
+export type CaptureMode = 'page' | 'selection' | 'link';
+
+export type CaptureRecord = {
+  key: string;
+  title: string;
+  url: string;
+  domain: string;
+  capturedAt: string;
+  result: 'captured' | 'skipped' | 'failed' | 'rate_limited';
+  itemId?: string;
 };

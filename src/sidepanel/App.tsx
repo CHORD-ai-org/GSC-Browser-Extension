@@ -1,11 +1,45 @@
 import { useCallback, useEffect, useState } from 'react';
-import { probe } from '../lib/gsc.ts';
+import { buildBatchBody, dedupeKey, newIdempotencyKey } from '../lib/capture.ts';
+import { addCaptureRecord, deviceId, lastContextIds, loadCaptureState, setLastContextIds } from '../lib/captureStore.ts';
+import { loadContextState, noteContextViewed, type ContextState } from '../lib/contextStore.ts';
+import {
+  addContextMember,
+  createLinkItem,
+  getItem,
+  ingestPage,
+  listContexts,
+  probe,
+  type CaptureOutcome,
+  type ItemSummary,
+} from '../lib/gsc.ts';
+import { extractFromTab } from '../lib/inject.ts';
 import { pageInfo } from '../lib/page.ts';
+import { hasOriginPermission, originPatternOf, requestOriginPermission, sensitivePath } from '../lib/permissions.ts';
 import { loadSettings, saveSettings } from '../lib/storage.ts';
-import { DEFAULT_SETTINGS, type ConnectionStatus, type PageInfo, type Settings } from '../lib/types.ts';
+import {
+  DEFAULT_SETTINGS,
+  type CaptureMode,
+  type CaptureRecord,
+  type ConnectionStatus,
+  type ContextSummary,
+  type PageInfo,
+  type Settings,
+} from '../lib/types.ts';
+import CapturePanel from '../ui/CapturePanel.tsx';
+import ContextAccess from '../ui/ContextAccess.tsx';
+import CapturePreview, { type Draft } from '../ui/CapturePreview.tsx';
+import ContextPicker from '../ui/ContextPicker.tsx';
 import CurrentPage from '../ui/CurrentPage.tsx';
 import Header from '../ui/Header.tsx';
+import RecentCaptures from '../ui/RecentCaptures.tsx';
 import SettingsView from '../ui/SettingsView.tsx';
+
+function resultOf(status: CaptureOutcome['status']): CaptureRecord['result'] {
+  if (status === 'captured') return 'captured';
+  if (status === 'skipped') return 'skipped';
+  if (status === 'rate_limited') return 'rate_limited';
+  return 'failed';
+}
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -13,23 +47,52 @@ export default function App() {
   const [page, setPage] = useState<PageInfo | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
+  const [mode, setMode] = useState<CaptureMode>('page');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('就绪');
+
+  const [contexts, setContexts] = useState<ContextSummary[]>([]);
+  const [selectedContexts, setSelectedContexts] = useState<string[]>([]);
+  const [lastIds, setLastIds] = useState<string[]>([]);
+  const [records, setRecords] = useState<CaptureRecord[]>([]);
+  const [contextState, setContextState] = useState<ContextState>({ recentIds: [] });
+  const [related, setRelated] = useState<ItemSummary[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+
   const refresh = useCallback(async (next: Settings) => {
     setStatus('checking');
-    setStatus(await probe(next));
+    const connection = await probe(next);
+    setStatus(connection);
+    if (connection === 'connected') {
+      const listed = await listContexts(next);
+      setContexts(listed.ok ? listed.contexts : []);
+    } else {
+      setContexts([]);
+    }
   }, []);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const stored = await loadSettings();
+      const [stored, state, viewed] = await Promise.all([
+        loadSettings(),
+        loadCaptureState(),
+        loadContextState(),
+      ]);
       if (!alive) return;
       setSettings(stored);
+      setRecords(state.records);
+      setLastIds(state.lastContextIds);
+      setSelectedContexts(state.lastContextIds);
+      setContextState(viewed);
       await refresh(stored);
     })();
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs[0];
-      if (alive && tab) setPage(pageInfo(tab.title ?? '', tab.url ?? ''));
+      if (alive && tab) setPage(pageInfo(tab.title ?? '', tab.url ?? '', tab.id));
     });
 
     return () => { alive = false; };
@@ -42,15 +105,210 @@ export default function App() {
     await refresh(next);
   };
 
+  const prepare = async (nextMode: CaptureMode) => {
+    setMode(nextMode);
+    setDraft(null);
+    if (!page || !page.supported) {
+      setMessage('当前页面不支持捕获');
+      return;
+    }
+    if (sensitivePath(page.url)) {
+      setMessage('跳过（敏感页）');
+      return;
+    }
+    if (nextMode === 'link') {
+      setDraft({ mode: 'link', title: page.title, url: page.url, text: page.url, selected: false });
+      setMessage('已准备好保存链接');
+      return;
+    }
+    if (page.tabId === undefined) {
+      setMessage('无法定位当前标签页');
+      return;
+    }
+
+    setPreparing(true);
+    setMessage('正在读取页面…');
+    try {
+      const origin = originPatternOf(page.url);
+      if (!origin) throw new Error('不支持的页面地址');
+      const granted = await hasOriginPermission(origin);
+      if (!granted && !(await requestOriginPermission(origin))) {
+        setMessage('权限未授予');
+        return;
+      }
+      const payload = await extractFromTab(page.tabId, nextMode === 'page' ? 'page' : 'selection');
+      if (!payload.ok) {
+        setMessage(payload.reason === 'sensitive' ? '跳过（敏感页）' : payload.reason === 'empty' ? '未找到可捕获内容' : '提取失败');
+        return;
+      }
+      setDraft({
+        mode: nextMode,
+        title: payload.title,
+        url: payload.url,
+        text: payload.text,
+        selected: payload.selected,
+      });
+      setMessage('已准备好，确认后捕获');
+    } catch (error) {
+      setMessage(`读取失败：${String(error)}`);
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const confirmCapture = async () => {
+    if (!draft || busy) return;
+    setBusy(true);
+    setMessage('捕获中…');
+
+    let outcome: CaptureOutcome;
+    let itemId: string | undefined;
+
+    try {
+      if (draft.mode === 'link') {
+        const write = await createLinkItem(settings, {
+          type: 'raw.document',
+          title: draft.title,
+          domain: 'knowledge',
+          origin: 'user',
+          source_label: 'browser:link',
+          fields: { content_text: draft.url, locator: draft.url },
+        }, newIdempotencyKey());
+        itemId = write.itemId;
+        outcome = {
+          status: write.retryAfter ? 'rate_limited' : write.ok ? 'captured' : 'failed',
+          retryAfter: write.retryAfter,
+          error: write.error,
+        };
+      } else {
+        const sessionId = await deviceId();
+        const body = await buildBatchBody(settings, {
+          title: draft.title,
+          text: draft.text,
+          url: draft.url,
+          sessionId,
+        });
+        outcome = await ingestPage(settings, body, newIdempotencyKey());
+        itemId = outcome.result?.item_ids?.[0];
+      }
+    } catch (error) {
+      outcome = { status: 'failed', error: String(error) };
+    }
+
+    let contextFailures = 0;
+    if ((outcome.status === 'captured' || outcome.status === 'skipped') && itemId && selectedContexts.length > 0) {
+      for (const contextId of selectedContexts) {
+        const write = await addContextMember(settings, contextId, itemId, newIdempotencyKey());
+        if (!write.ok) contextFailures += 1;
+      }
+      if (contextFailures === 0) await setLastContextIds(selectedContexts);
+    }
+
+    const record: CaptureRecord = {
+      key: await dedupeKey(draft.url, draft.text),
+      title: draft.title,
+      url: draft.url,
+      domain: new URL(draft.url).hostname,
+      capturedAt: new Date().toISOString(),
+      result: resultOf(outcome.status),
+      itemId,
+    };
+    await addCaptureRecord(record);
+    setRecords((previous) => [record, ...previous.filter((r) => r.key !== record.key)].slice(0, 20));
+
+    if (outcome.status === 'captured') {
+      setMessage(contextFailures ? `已捕获，但 ${contextFailures} 个 Context 关联失败` : '已捕获');
+      setDraft(null);
+    } else if (outcome.status === 'skipped') {
+      setMessage('跳过（内容未变）');
+      setDraft(null);
+    } else if (outcome.status === 'rate_limited') {
+      setMessage(`限流中，请 ${outcome.retryAfter ?? 60} 秒后再试`);
+    } else {
+      setMessage(outcome.error ? `捕获失败：${outcome.error}` : '捕获失败');
+    }
+
+    setBusy(false);
+  };
+
+  const toggleContext = (id: string) => {
+    setSelectedContexts((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+  };
+
+  const clearDefault = async () => {
+    await setLastContextIds([]);
+    setLastIds([]);
+    setSelectedContexts([]);
+    setMessage('已清除默认 Context');
+  };
+
+  const selectContext = async (id: string) => {
+    const nextState = await noteContextViewed(id);
+    setContextState(nextState);
+    setRelated([]);
+
+    const context = contexts.find((c) => c.id === id);
+    const memberIds = (context?.member_ids ?? []).slice(0, 5);
+    if (memberIds.length === 0) {
+      setRelatedLoading(false);
+      return;
+    }
+
+    setRelatedLoading(true);
+    const results = await Promise.allSettled(memberIds.map((itemId) => getItem(settings, itemId)));
+    const loaded: ItemSummary[] = [];
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value.ok && result.value.item) loaded.push(result.value.item);
+    }
+    setRelated(loaded);
+    setRelatedLoading(false);
+  };
+
+  const openRecord = (record: CaptureRecord) => {
+    const path = record.itemId ? `/raw/${record.itemId}` : '/raw';
+    void chrome.tabs.create({ url: `${settings.webBase.replace(/\/+$/, '')}${path}` });
+  };
+
   if (showSettings) {
     return <SettingsView settings={settings} onSave={onSave} onBack={() => setShowSettings(false)} />;
   }
+
+  const contextTitles = contexts.filter((c) => selectedContexts.includes(c.id)).map((c) => c.title);
+  const canCapture = Boolean(draft) && !busy && !preparing && status === 'connected';
+  const recentRank = (id: string) => {
+    const index = contextState.recentIds.indexOf(id);
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const visibleContexts = [...contexts].sort((a, b) => recentRank(a.id) - recentRank(b.id)).slice(0, 5);
 
   return (
     <div className="app">
       <Header status={status} onSettings={() => setShowSettings(true)} />
       <CurrentPage page={page} />
-      <p className="muted note">采集功能将在下一阶段开放。</p>
+      <p className={`status-line ${busy ? 'status-line--busy' : ''}`}>{message}</p>
+      <CapturePanel mode={mode} onMode={(next) => void prepare(next)} />
+      {draft && <CapturePreview draft={draft} contextTitles={contextTitles} />}
+      <ContextPicker
+        contexts={contexts}
+        selectedIds={selectedContexts}
+        lastIds={lastIds}
+        onToggle={toggleContext}
+        onClearDefault={() => void clearDefault()}
+      />
+      <div className="action-row">
+        <button className="primary" type="button" disabled={!canCapture} onClick={() => void confirmCapture()}>
+          {busy ? '捕获中…' : '捕获到 GSC'}
+        </button>
+      </div>
+      <RecentCaptures records={records} onOpen={openRecord} />
+      <ContextAccess
+        contexts={visibleContexts}
+        selectedId={contextState.selectedId}
+        related={related}
+        relatedLoading={relatedLoading}
+        webBase={settings.webBase}
+        onSelect={(id) => void selectContext(id)}
+      />
     </div>
   );
 }

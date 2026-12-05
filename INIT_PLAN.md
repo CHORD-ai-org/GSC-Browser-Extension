@@ -103,6 +103,8 @@ VISUAL_DESIGN_GUIDE.md # 视觉规范（Vercel-inspired Minimalism）
 INIT_PLAN.md          # 本文件
 PHASE_1_EXEC_PLAN.md  # Phase 1 执行计划
 PHASE_2_EXEC_PLAN.md  # Phase 2 执行计划
+PHASE_3_EXEC_PLAN.md  # Phase 3 执行计划（Auto Mode）
+PHASE_4_EXEC_PLAN.md  # Phase 4 执行计划（Context Access）
 ```
 
 ---

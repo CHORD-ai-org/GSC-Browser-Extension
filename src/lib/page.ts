@@ -10,12 +10,13 @@ export function hostnameOf(rawUrl: string): string | null {
   }
 }
 
-export function pageInfo(title: string, url: string): PageInfo {
+export function pageInfo(title: string, url: string, tabId?: number): PageInfo {
   const hostname = hostnameOf(url);
   return {
     title: title.trim() || 'Untitled',
     url,
     hostname: hostname ?? '',
     supported: hostname !== null,
+    tabId,
   };
 }

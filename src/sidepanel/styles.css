@@ -176,6 +176,194 @@ body { min-width: 320px; }
 .primary:hover { opacity: 0.85; }
 .primary:disabled { opacity: 0.4; cursor: default; }
 
+.status-line {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  min-height: 16px;
+}
+
+.status-line--busy { color: var(--fg); }
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.segment {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.segment:hover { border-color: var(--fg); }
+.segment--active { border-color: var(--fg); color: var(--fg); }
+
+.preview-url {
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+.context-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 16px;
+}
+
+.context-list {
+  margin-top: 8px;
+  max-height: 132px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.context-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.context-row input { width: 12px; height: 12px; accent-color: var(--fg); }
+.context-name { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-last { margin-left: auto; flex: 0 0 auto; }
+
+.action-row { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.action-row .primary { width: 100%; }
+
+.recent-list { margin-top: 8px; border-top: 1px solid var(--border); }
+
+.recent-row {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-row:hover .recent-title { text-decoration: underline; }
+
+.recent-title {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  min-width: 0;
+}
+
+.recent-meta .mono { color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta .muted { flex: 0 0 auto; }
+
+.result { margin-left: auto; flex: 0 0 auto; font-size: 10px; color: var(--fg); }
+.result--captured { color: var(--success); }
+.result--failed,
+.result--rate_limited { color: var(--error); }
+
+.context-access-list { margin-top: 8px; border-top: 1px solid var(--border); }
+
+.context-access-row { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.context-access-row--active .context-access-title { font-weight: 600; }
+
+.context-access-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.context-access-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-access-title {
+  max-width: 100%;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-access-subject {
+  max-width: 100%;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.related-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.related-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.related-row:hover .related-title { text-decoration: underline; }
+.related-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.related-row .mono { flex: 0 0 auto; color: var(--faint); }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }

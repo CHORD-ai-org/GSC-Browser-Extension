@@ -227,10 +227,33 @@ type CaptureRecord = {
 
 ## 9. Handoff
 
-- **Completed**：Phase 2 执行计划出稿。
-- **Modified Files**：仅新建 `PHASE_2_EXEC_PLAN.md`。
-- **Design Decisions**：O1a/O1b/O2 于 2026-12-05 批准（additive GSC 改动 + Link 走 `POST /api/items`）；O4 仍 OPEN。
-- **Assumptions**：Phase 1 产物可用；GSC API/Web 默认地址不变；PAT 为 `rw`。
-- **Known Issues**：GSC 不返回 item id，`item_ids` 未获批前 Context 关联不可靠；无服务端 capture status。
-- **Next Steps**：回答 §2 决策门 → 执行 F2.0 → F2.5。
-- **Verification**：本轮仅新增文档，未改代码；`git status` 应只显示新增计划文件。
+- **Completed**：Phase 2（F2.0–F2.5）已实现；Manual Capture 可用。
+- **Modified Files**：GSC `src/lib/ingest.ts`、`server/intel/batch.ts`、`src/lib/contracts.test.ts`、`server/ingest.test.ts`、`API_CONTRACT.md`、`DECISION_LOG.md`（D-134）；扩展仓 `package.json`、`package-lock.json`、`vite.content.config.ts`、`public/manifest.json`、`src/content/extract.ts`、`src/lib/{capture,captureStore,inject,permissions,gsc,page,types}.ts`、`src/sidepanel/{App.tsx,styles.css}`、`src/ui/{CapturePanel,CapturePreview,ContextPicker,RecentCaptures}.tsx`、`tests/{capture,captureStore,gsc.capture,permissions}.test.ts`。
+- **Design Decisions**：O1a/O1b/O2 已批准；Readability 提取；content script IIFE 构建；按域名申请权限；写请求带幂等键；本地 SHA-256 去重。O4 仍 OPEN。
+- **Assumptions**：GSC API/Web 默认地址不变；PAT 为 `rw`；GSC additive 字段已落地。
+- **Known Issues**：O4 未配 CORS 时无法真链；无服务端 capture status；Chrome 真机交互未验。
+- **Next Steps**：完成 O4 → Chrome 加载 `dist/` 走真链验收 → 确认后提交英文 commit；再进 Phase 3。
+- **Verification**：扩展 `npm run check` 0 error；`npm test` 28/28；`npm run build` 绿且 `dist/content/extract.js` 存在；GSC 全量 399 passed / 1 skipped。
+
+## 10. F2.0 执行记录（2026-12-05）
+
+| 项 | 结果 |
+|---|---|
+| `external_id` | `IngestDoc` 追加字段 + 校验（非空、≤200）；batch 优先使用 |
+| `item_ids` | `IngestBatchResult` 追加；`newItems.map(id)`，跳过时为空 |
+| 回归测试 | 契约 2 例；API 批次 1 例（两页同正文不误去重、重放跳过、`item_ids` 对齐） |
+| 决策记录 | GSC `DECISION_LOG.md` D-134 |
+| 未触碰 | GSC 用户原有改动 `src/lib/strings.ts` / `src/views/pages.tsx` / 未跟踪截图 |
+
+### F2.1–F2.5 执行记录（2026-12-05）
+
+| 项 | 结果 |
+|---|---|
+| 提取 | `@mozilla/readability`；content script 独立 IIFE 构建到 `dist/content/extract.js` |
+| 权限 | manifest 加 `scripting` + optional `<all_urls>`；捕获前按域名 `permissions.request` |
+| 安全 | 敏感路径、密码框检测、提取失败与空选区均不发送正文 |
+| 入库 | `ingestPage` 走 `/api/v1/ingest/batch`；`external_id=browser:<sha256(url)>`；写请求带幂等键 |
+| Link | `createLinkItem` 走 `/api/v1/items`，`source_label=browser:link` |
+| Context | `listContexts` + `addContextMember`；上次使用记忆与清除 |
+| Recent | 本地最多 20 条，点击跳 `<webBase>/raw/<itemId>` |
+| 未做 | Chrome 真机交互、四态截图、O4 CORS 配置 |

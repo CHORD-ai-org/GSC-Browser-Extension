@@ -2,7 +2,7 @@
 
 Manifest V3 side-panel gateway between the browser and GSC.
 
-Current stage: **Phase 1 — Extension Foundation**. No capture, Auto Mode, or Context access yet.
+Current: **Manual Capture (Phase 2) + Context Access (Phase 4)**. Auto Mode (Phase 3) is planned but not started.
 
 ## Implemented
 
@@ -10,6 +10,10 @@ Current stage: **Phase 1 — Extension Foundation**. No capture, Auto Mode, or C
 - Settings: GSC API base, GSC Web base, PAT. Stored in `chrome.storage.local` only.
 - Connection probe against `GET /api/v1/items?limit=1`, with states: checking / connected / GSC 未启动 / Token 无效 / CORS 未配置.
 - Current page title and hostname, with unsupported-URL handling.
+- Manual capture: Page / Selection / Link, preview, optional multi-Context association, recent captures.
+- Readability-based extraction in an injected content script; permission requested per domain.
+- Local SHA-256 dedupe, `external_id` keyed by URL, `Idempotency-Key` on every write.
+- Context Access: up to 5 recent contexts, up to 5 related resources, deep links into GSC.
 - Visual tokens from `VISUAL_DESIGN_GUIDE.md`: monochrome, 1px borders, single column, no cards.
 
 ## Setup
@@ -74,13 +78,15 @@ tests/                    Vitest unit tests
 
 ## Limitations
 
-- No page/selection/link capture, no GSC writes.
-- No Context list, no Auto Mode, no host permissions.
+- No Auto Mode, no rule-based automatic capture.
 - No auth flow; PAT is entered manually.
-- GSC API contract gaps for capture are documented in `INIT_PLAN.md`; no mocked success is shown as real integration.
+- No GSC-side capture status endpoint; recent rows show local results only.
+- Chrome Web Store publishing and dark theme are out of scope.
 
 ## Documents
 
 - `INIT_PLAN.md` — repository audit, boundaries, contract gaps, phase map.
 - `PHASE_1_EXEC_PLAN.md` — Phase 1 task cards and acceptance criteria.
+- `PHASE_2_EXEC_PLAN.md` — Manual Capture task cards, decision gate, F2.0 record.
+- `PHASE_3_EXEC_PLAN.md` — Auto Mode plan (not started).
 - `VISUAL_DESIGN_GUIDE.md` — visual direction.
