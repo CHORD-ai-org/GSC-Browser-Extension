@@ -79,6 +79,7 @@ tests/                    Vitest unit tests
 ## Limitations
 
 - No Auto Mode, no rule-based automatic capture.
+- Context Access is read-only; no context search, graph, or editing.
 - No auth flow; PAT is entered manually.
 - No GSC-side capture status endpoint; recent rows show local results only.
 - Chrome Web Store publishing and dark theme are out of scope.
@@ -89,4 +90,5 @@ tests/                    Vitest unit tests
 - `PHASE_1_EXEC_PLAN.md` — Phase 1 task cards and acceptance criteria.
 - `PHASE_2_EXEC_PLAN.md` — Manual Capture task cards, decision gate, F2.0 record.
 - `PHASE_3_EXEC_PLAN.md` — Auto Mode plan (not started).
+- `PHASE_4_EXEC_PLAN.md` — Context Access task cards and acceptance criteria.
 - `VISUAL_DESIGN_GUIDE.md` — visual direction.
