@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "GSC Browser Extension",
+  "version": "0.1.0",
+  "description": "Bring browser context into GSC.",
+  "action": { "default_title": "GSC" },
+  "side_panel": { "default_path": "src/sidepanel/index.html" },
+  "background": { "service_worker": "background/background.js", "type": "module" },
+  "permissions": ["sidePanel", "storage", "tabs"],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

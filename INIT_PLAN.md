@@ -62,6 +62,8 @@ Brief 中明确写死的约束记为 `DECIDED`；本计划中的技术选型全�
 | O4 | 扩展 ID 何时定？ | 先以 unpacked 加载取 ID，再写入 GSC `GSC_CORS_ORIGINS`；未配置时连接状态显示「CORS 未配置」 |
 | O5 | 命名：Context 在 UI 里沿用 GSC 原词还是叫「主题」？ | 沿用 Context，避免概念漂移 |
 
+2026-12-05 更新：O1（GSC additive `external_id` / `item_ids`）与 O2（Link 走 `POST /api/items`）已批准，见 `PHASE_2_EXEC_PLAN.md`。O3/O4/O5 仍 OPEN。
+
 **DEFERRED**：OAuth / CHORD JWT、服务端 capture status 端点、浏览器内搜索、批量处置 UI、发布到 Chrome Web Store。
 
 ---
@@ -84,7 +86,7 @@ Brief 中明确写死的约束记为 `DECIDED`；本计划中的技术选型全�
 ## 4. 目标仓库结构
 
 ```text
-manifest.json                 # MV3：side_panel、service_worker、optional_host_permissions
+public/manifest.json           # MV3：side_panel、service_worker、optional_host_permissions（构建后到 dist/）
 vite.config.ts                 # 三个入口：sidepanel / background / content
 package.json  tsconfig.json
 public/icons/                  # 16/32/48/128
@@ -99,6 +101,8 @@ tests/        hash.test.ts rules.test.ts extract.test.ts gsc.test.ts auto.test.t
 README.md             # 安装、权限、架构、限制
 VISUAL_DESIGN_GUIDE.md # 视觉规范（Vercel-inspired Minimalism）
 INIT_PLAN.md          # 本文件
+PHASE_1_EXEC_PLAN.md  # Phase 1 执行计划
+PHASE_2_EXEC_PLAN.md  # Phase 2 执行计划
 ```
 
 ---
