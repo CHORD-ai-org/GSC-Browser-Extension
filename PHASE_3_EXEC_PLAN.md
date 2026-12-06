@@ -1,6 +1,6 @@
 # GSC Browser Extension — Phase 3 执行计划（Auto Mode）
 
-Status: `PROPOSED` · Date: 2026-12-05 · Scope: `INIT_PLAN.md` 的 P3 — Auto Mode
+Status: `IMPLEMENTED` · Date: 2026-12-06 · Scope: `INIT_PLAN.md` 的 P3 — Auto Mode
 
 前置：**Phase 2 的 F2.1–F2.5 已完成（2026-12-05）**。`extractFromTab` / `ingestPage` / `item_ids` 可用；Auto Mode 不再阻塞。仍须先完成 O4 的 CORS 配置才能做真链验收。
 
@@ -29,11 +29,11 @@ Status: `PROPOSED` · Date: 2026-12-05 · Scope: `INIT_PLAN.md` 的 P3 — Auto 
 
 | ID | 问题 | 状态 / 默认 |
 |---|---|---|
-| O3 | Auto 默认允许列表 | `OPEN`，建议保持空列表；用户加一个域名才生效 |
-| O4 | 扩展 ID + GSC CORS | `OPEN`，真链验收前必须完成 |
-| C1 | 域名规则粒度 | `PROPOSED`：MVP 只做精确 hostname，不做 `*.example.com` |
-| C2 | 敏感页处理 | `PROPOSED`：URL 路径命中 `login/signin/auth/password/account/checkout/payment` 直接跳过；content script 发现 `input[type=password]` 也跳过 |
-| C3 | 自动捕获的 Context | `PROPOSED`：仅用按域名显式配置的默认 Context；没配就不关联 |
+| O3 | Auto 默认允许列表 | `DECIDED`：默认空 allow；用户加域名才生效 |
+| O4 | 扩展 ID + GSC CORS | `DECIDED`（2026-12-05）：`chrome-extension://chklimjpiomcenbbclfhicgmfnmmageg` 已写入 GSC `.env.local` |
+| C1 | 域名规则粒度 | `DECIDED`：MVP 只做精确 hostname，不做 `*.example.com` |
+| C2 | 敏感页处理 | `DECIDED`：敏感路径 + `input[type=password]` 双重跳过 |
+| C3 | 自动捕获的 Context | `DECIDED`：仅用按域名显式配置的默认 Context；没配就不关联 |
 
 ---
 
@@ -211,10 +211,35 @@ tests/rules.test.ts scheduler.test.ts limiter.test.ts orchestrator.test.ts
 
 ## 10. Handoff
 
-- **Completed**：Auto Mode 执行计划出稿。
-- **Modified Files**：仅新建 `PHASE_3_EXEC_PLAN.md`。
-- **Design Decisions**：O3/O4 仍 OPEN；C1–C3 为 `PROPOSED` 默认（精确 hostname、敏感词跳过、按域名默认 Context）。
-- **Assumptions**：Phase 2 F2.1–F2.5 已完成；GSC additive `item_ids` 可用；PAT 为 `rw`。
-- **Known Issues**：前置未完成；O4 未配 CORS 时无法真链；无服务端 capture status。
-- **Next Steps**：完成 Phase 2 → 回答 O3/O4 → 执行 F3.0 → F3.5。
-- **Verification**：本轮仅新增文档，未改代码。
+- **Completed**：Phase 3（F3.1–F3.5）已实现；Auto Mode 可用。
+- **Modified Files**：新增 `src/auto/{types,store,rules,scheduler,limiter,orchestrator}.ts`、`src/ui/{AutoModeControl,AutoSettings}.tsx`、`tests/auto/**`；更新 `src/background/index.ts`、`src/sidepanel/App.tsx`、`src/sidepanel/styles.css`、`src/ui/SettingsView.tsx`、`public/manifest.json`、`README.md`。
+- **Design Decisions**：O3/O4/C1–C3 已按实现默认落定；精确 hostname、敏感路径+密码框、按域名默认 Context。
+- **Assumptions**：Phase 2 已完成；GSC additive `item_ids` 可用；O4 CORS 已配置。
+- **Known Issues**：Chrome 品牌版需手动 Load unpacked；本轮未做自动触发真机验收；服务端无 capture status。
+- **Next Steps**：Chrome/Edge 手动加载 `dist/` → 配 allow → 真机走 Auto 验收 → 确认后提交英文 commit。
+- **Verification**：`npm run check` 0 error；`npm test` 50/50；`npm run build` 绿；manifest 含 `webNavigation`。
+
+## 11. F3.1–F3.5 执行记录（2026-12-06）
+
+| 项 | 结果 |
+|---|---|
+| 规则 | `normalizeHost` / `eligibility`；空 allow 不捕获，exclude 优先，敏感路径跳过 |
+| 调度 | 2s debounce、同秒去重、队列 1；`tabs.onUpdated` + `webNavigation.onCommitted` |
+| 编排 | 活动页校验、origin 权限、正文提取、ingest、可选 Context 成员、AutoEvent |
+| 限流 | 10/min 令牌桶；429 `Retry-After` 暂停；手动 paused 立即生效 |
+| UI | 主面板紧凑开关与状态行；设置页允许/排除/默认 Context/暂停 |
+| 真机 | Edge 158 Chromium 加载 `dist/`；allow `localhost`；导航 GSC 页面 → AutoEvent `captured` |
+| 未做 | Chrome 品牌版自动加载；限流/敏感页真机路径 |
+
+## 12. 真机验证（2026-12-06）
+
+| 项 | 结果 |
+|---|---|
+| 浏览器 | Edge 158.0.4370.45（Chromium）。Chrome 品牌版仍不支持 `--load-extension`，需手动 Load unpacked |
+| 权限 | `chrome.permissions.request({origins:['http://localhost:5174/*']})` → true |
+| 配置 | Auto 开启、未暂停、allow `localhost`、exclude 空 |
+| 触发 | 导航到 `http://localhost:5174/raw/raw_c5ac4...` → 2s 后自动捕获 |
+| 事件 | `{ result:'captured', title:'GSC — Global Shared Context', url:'http://localhost:5174/raw/...' }` |
+| UI | 主面板显示「自动模式 · 已开启」「最近：已捕获 · GSC — Global Shared Context」 |
+| 截图 | `docs/screenshots/phase3/auto-mode.png` |
+| 备注 | 两次导航同 URL 产生两条 Recent（内容哈希不同）；URL+内容去重按设计视为不同版本 |

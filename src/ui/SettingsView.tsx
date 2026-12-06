@@ -1,13 +1,25 @@
 import { useState, type FormEvent } from 'react';
-import type { Settings } from '../lib/types.ts';
+import type { AutoConfig } from '../auto/types.ts';
+import type { ContextSummary, Settings } from '../lib/types.ts';
+import AutoSettings from './AutoSettings.tsx';
 
 type Props = {
   settings: Settings;
   onSave: (next: Settings) => Promise<void>;
   onBack: () => void;
+  autoConfig: AutoConfig;
+  contexts: ContextSummary[];
+  onSaveAuto: (next: AutoConfig) => Promise<void>;
 };
 
-export default function SettingsView({ settings, onSave, onBack }: Props) {
+export default function SettingsView({
+  settings,
+  onSave,
+  onBack,
+  autoConfig,
+  contexts,
+  onSaveAuto,
+}: Props) {
   const [draft, setDraft] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
 
@@ -62,6 +74,7 @@ export default function SettingsView({ settings, onSave, onBack }: Props) {
         </button>
         <p className="muted note">PAT 只存在本机浏览器存储，不会同步到云端。</p>
       </form>
+      <AutoSettings config={autoConfig} contexts={contexts} onSave={onSaveAuto} />
     </div>
   );
 }

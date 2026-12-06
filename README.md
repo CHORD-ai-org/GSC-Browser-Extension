@@ -2,7 +2,7 @@
 
 Manifest V3 side-panel gateway between the browser and GSC.
 
-Current: **Manual Capture (Phase 2) + Context Access (Phase 4)**. Auto Mode (Phase 3) is planned but not started.
+Current: **Manual Capture + Auto Mode + Context Access**.
 
 ## Implemented
 
@@ -14,6 +14,8 @@ Current: **Manual Capture (Phase 2) + Context Access (Phase 4)**. Auto Mode (Pha
 - Readability-based extraction in an injected content script; permission requested per domain.
 - Local SHA-256 dedupe, `external_id` keyed by URL, `Idempotency-Key` on every write.
 - Context Access: up to 5 recent contexts, up to 5 related resources, deep links into GSC.
+- Auto Mode: exact-host allow/exclude, optional per-host default Context, active-tab whole-page capture.
+- Auto safeguards: 2s debounce, 1-slot queue, 10/min token bucket, 429 `Retry-After`, password-field and sensitive-path skip.
 - Visual tokens from `VISUAL_DESIGN_GUIDE.md`: monochrome, 1px borders, single column, no cards.
 
 ## Setup
@@ -78,7 +80,7 @@ tests/                    Vitest unit tests
 
 ## Limitations
 
-- No Auto Mode, no rule-based automatic capture.
+- Auto Mode uses exact hostnames only, no wildcards; only the active tab is captured.
 - Context Access is read-only; no context search, graph, or editing.
 - No auth flow; PAT is entered manually.
 - No GSC-side capture status endpoint; recent rows show local results only.
@@ -89,6 +91,6 @@ tests/                    Vitest unit tests
 - `INIT_PLAN.md` — repository audit, boundaries, contract gaps, phase map.
 - `PHASE_1_EXEC_PLAN.md` — Phase 1 task cards and acceptance criteria.
 - `PHASE_2_EXEC_PLAN.md` — Manual Capture task cards, decision gate, F2.0 record.
-- `PHASE_3_EXEC_PLAN.md` — Auto Mode plan (not started).
+- `PHASE_3_EXEC_PLAN.md` — Auto Mode plan and execution record.
 - `PHASE_4_EXEC_PLAN.md` — Context Access task cards and acceptance criteria.
 - `VISUAL_DESIGN_GUIDE.md` — visual direction.

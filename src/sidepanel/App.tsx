@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { loadAutoState, saveAutoConfig } from '../auto/store.ts';
+import { DEFAULT_AUTO_CONFIG, type AutoConfig, type AutoEvent } from '../auto/types.ts';
 import { buildBatchBody, dedupeKey, newIdempotencyKey } from '../lib/capture.ts';
 import { addCaptureRecord, deviceId, lastContextIds, loadCaptureState, setLastContextIds } from '../lib/captureStore.ts';
 import { loadContextState, noteContextViewed, type ContextState } from '../lib/contextStore.ts';
@@ -25,6 +27,7 @@ import {
   type PageInfo,
   type Settings,
 } from '../lib/types.ts';
+import AutoModeControl from '../ui/AutoModeControl.tsx';
 import CapturePanel from '../ui/CapturePanel.tsx';
 import ContextAccess from '../ui/ContextAccess.tsx';
 import CapturePreview, { type Draft } from '../ui/CapturePreview.tsx';
@@ -60,6 +63,8 @@ export default function App() {
   const [contextState, setContextState] = useState<ContextState>({ recentIds: [] });
   const [related, setRelated] = useState<ItemSummary[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
+  const [autoConfig, setAutoConfig] = useState<AutoConfig>(DEFAULT_AUTO_CONFIG);
+  const [autoEvents, setAutoEvents] = useState<AutoEvent[]>([]);
 
   const refresh = useCallback(async (next: Settings) => {
     setStatus('checking');
@@ -76,10 +81,11 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [stored, state, viewed] = await Promise.all([
+      const [stored, state, viewed, auto] = await Promise.all([
         loadSettings(),
         loadCaptureState(),
         loadContextState(),
+        loadAutoState(),
       ]);
       if (!alive) return;
       setSettings(stored);
@@ -87,6 +93,8 @@ export default function App() {
       setLastIds(state.lastContextIds);
       setSelectedContexts(state.lastContextIds);
       setContextState(viewed);
+      setAutoConfig(auto.config);
+      setAutoEvents(auto.events);
       await refresh(stored);
     })();
 
@@ -97,6 +105,18 @@ export default function App() {
 
     return () => { alive = false; };
   }, [refresh]);
+
+  useEffect(() => {
+    const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if (area !== 'local' || !changes['gsc.auto']) return;
+      const next = changes['gsc.auto'].newValue as { config?: AutoConfig; events?: AutoEvent[] } | undefined;
+      if (!next) return;
+      setAutoConfig({ ...DEFAULT_AUTO_CONFIG, ...(next.config ?? {}) });
+      setAutoEvents(Array.isArray(next.events) ? next.events : []);
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, []);
 
   const onSave = async (next: Settings) => {
     await saveSettings(next);
@@ -242,6 +262,17 @@ export default function App() {
     setMessage('已清除默认 Context');
   };
 
+  const toggleAuto = async () => {
+    const next = { ...autoConfig, enabled: !autoConfig.enabled };
+    await saveAutoConfig(next);
+    setAutoConfig(next);
+  };
+
+  const saveAuto = async (next: AutoConfig) => {
+    await saveAutoConfig(next);
+    setAutoConfig(next);
+  };
+
   const selectContext = async (id: string) => {
     const nextState = await noteContextViewed(id);
     setContextState(nextState);
@@ -270,7 +301,16 @@ export default function App() {
   };
 
   if (showSettings) {
-    return <SettingsView settings={settings} onSave={onSave} onBack={() => setShowSettings(false)} />;
+    return (
+      <SettingsView
+        settings={settings}
+        onSave={onSave}
+        onBack={() => setShowSettings(false)}
+        autoConfig={autoConfig}
+        contexts={contexts}
+        onSaveAuto={saveAuto}
+      />
+    );
   }
 
   const contextTitles = contexts.filter((c) => selectedContexts.includes(c.id)).map((c) => c.title);
@@ -286,6 +326,12 @@ export default function App() {
       <Header status={status} onSettings={() => setShowSettings(true)} />
       <CurrentPage page={page} />
       <p className={`status-line ${busy ? 'status-line--busy' : ''}`}>{message}</p>
+      <AutoModeControl
+        config={autoConfig}
+        lastEvent={autoEvents[0]}
+        onToggle={() => void toggleAuto()}
+        onOpenSettings={() => setShowSettings(true)}
+      />
       <CapturePanel mode={mode} onMode={(next) => void prepare(next)} />
       {draft && <CapturePreview draft={draft} contextTitles={contextTitles} />}
       <ContextPicker

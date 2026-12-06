@@ -214,3 +214,16 @@ async function getItem(
 | 资源 | `member_ids.slice(0,5)` 并行 `getItem`，失败静默跳过；空成员显示明确文案 |
 | 深链 | Context `/contexts/:id`、raw `/raw/:id`、object `/objects/:id`、全部 `/contexts` |
 | 边界 | Context Access 的选中不改变 Phase 2 捕获默认 Context |
+
+## 12. 真机验证（2026-12-05）
+
+| 项 | 结果 |
+|---|---|
+| 浏览器 | Edge 158.0.4370.45（Chromium）。Chrome 144 品牌版忽略 `--load-extension`；手动 Load unpacked 等价 |
+| 扩展 ID | `chklimjpiomcenbbclfhicgmfnmmageg` |
+| CORS / O4 | 从扩展页 `GET /api/v1/items?limit=1` → 200，`ok:true` |
+| UI | Header 显示「已连接」；Context Access 显示 `Browser Verify Context`；展开显示 `Browser Verify Item` |
+| Context 深链 | 打开 `http://localhost:5174/contexts/ctx_c79dd839-7ae4-4a5f-86f9-733d2712bd96`，页面渲染该 Context 与成员 |
+| Item 深链 | 打开 `http://localhost:5174/raw/raw_c5ac4d3b-0d4b-4456-bca4-9020357f6f84`，页面渲染该 Document |
+| 截图 | `docs/screenshots/phase4/{extension-contexts,gsc-context,gsc-item}.png` |
+| 未覆盖 | 本轮未重跑手动 Page/Selection/Link 写入；Chrome 品牌版需手动 Load unpacked |
