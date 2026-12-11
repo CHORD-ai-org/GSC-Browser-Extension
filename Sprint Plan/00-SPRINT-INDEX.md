@@ -36,7 +36,7 @@ Status: `OPEN` — 2026-12-11。
 | `src/components/extension/ExtensionSettingsView.tsx` | 1442 | 扩展设置页 |
 | `src/components/extension/FloatingSelectionPopover.tsx` | 119 | 选中文字后的浮动气泡 |
 | `src/components/extension/SiteFavicons.tsx` | 127 | 按 host 显示站点图标 |
-| `src/pages/ExtensionPrototypePage.tsx` | 868 | 4 个场景的陈列页 |
+| `src/pages/ExtensionPrototypePage.tsx` | 868 | **模拟浏览器**：标签栏 + 地址栏 + 可切换网页 + 面板开合（⌘.） |
 | `src/data/extensionPages.ts` | 176 | 4 个场景数据 |
 
 **4 个场景**覆盖了扩展的全部状态：未捕获页 / 自动规则命中 / 重复内容 / 被排除域名。
@@ -55,7 +55,13 @@ Status: `OPEN` — 2026-12-11。
 | 6 | 快捷键参考 | 原型有；扩展无 → **S3** |
 | 7 | 账户绑定引导 | 原型「尚未绑定 · 点击前往绑定」；扩展只有 PAT 输入框 → **S3** |
 
-## 4. Sprint 路线（原型确认后细化）
+## 3.5 视觉基线有冲突（先解决）
+
+原型是**深色 + 圆角卡片 + 蓝/粉强调色**（`#0285FF` / `#f28db6`），
+现有 `VISUAL_DESIGN_GUIDE.md` 是**单色 + 1px 细边框 + 无卡片**。
+照现有规范实现出来的东西与原型不像 → 详见 `00-VISUAL-BASELINE.md`，需确认 A/B/C。
+
+## 4. Sprint 路线
 
 | Sprint | 主题 | 文档 | 前置 |
 |---|---|---|---|
