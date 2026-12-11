@@ -1,6 +1,6 @@
 # S1 — 捕获状态 + 离线队列
 
-Status: `PROPOSED` — 2026-12-11。
+Status: `PARTIAL` — 2026-12-11。逻辑层已实现并通过测试；**视觉主题（深色/圆角卡片）待确认 `00-VISUAL-BASELINE.md` A/B/C**。
 原型：`D:\github downloads\GSC_UI-main\GSC_UI-main\src\components\extension\ChromeSidePanel.tsx`（1619 行）。
 
 ## 1. Purpose（为什么）
@@ -104,3 +104,27 @@ Status: `PROPOSED` — 2026-12-11。
 | 队列与 `Idempotency-Key` 重复提交 | flush 时复用入队时生成的 key，不重新生成 |
 | `chrome.storage.local` 有配额（约 10MB） | 队列只存元数据 + 正文前 4KB，超限时丢最旧并提示 |
 | 离线判定不准（后端挂但网络通） | 以「连接探针失败」为离线判据，不只看 `navigator.onLine` |
+
+## 9. 实现记录（2026-12-11）
+
+已落地：
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 状态枚举 8 态 | `src/lib/types.ts` | `saved/duplicate/queued/unclassified/draft/promoted` + `failed/rate_limited` |
+| 离线队列 | `src/lib/queue.ts`（新） | 入队时生成幂等键、正文截断 4KB、上限 50 条、flush 复用 key |
+| 离线入队 | `src/sidepanel/App.tsx` | 判据是连接探针 `status !== 'connected'`，不是 `navigator.onLine` |
+| 恢复冲刷 | `src/sidepanel/App.tsx` | `refresh()` 在 connected 分支调 `flushQueue`，成功/跳过出队、失败留队 |
+| 状态文案 | `src/ui/RecentCaptures.tsx` | 照原型词表：已入库 / 已去重跳过 / 待同步队列 / 草稿待整理 / 已转正入库 / 暂不归类 |
+| 状态 pill | `src/sidepanel/styles.css` | 圆角 + 描边；配色用本仓语义变量，未引原型蓝/粉 |
+| 单测 | `tests/queue.test.ts`（新，8 个） | 幂等键复用、截断、上限丢最旧、成功出队/失败留队、抛错当失败 |
+
+**未落地（缺口）**：
+
+| 项 | 原因 |
+|---|---|
+| `draft` / `promoted` 真实出现 | 后端 `/api/v1/ingest/batch` 的 `BatchResult` 只有 `imported/skipped`，不返回条目 status |
+| 离线队列**开关**（原型有切换） | 当前是自动判定，没做手动切换；原型那版是演示用的模拟 |
+| 深色主题 / 圆角卡片 / 蓝色主按钮 | 等 `00-VISUAL-BASELINE.md` 确认 |
+
+**验收**：`tsc` 0 · `vitest` 58 passed（50 + 8）· `build` 通过。

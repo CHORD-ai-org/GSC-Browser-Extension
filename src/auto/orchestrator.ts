@@ -127,10 +127,12 @@ export async function runAutoCapture(job: AutoJob, deps: AutoDeps = defaultDeps)
       await deps.addMember(settings, contextId, itemId, newIdempotencyKey());
     }
 
+    /* AutoResult 的词表（captured/skipped）与 CaptureRecord 的新词表（saved/duplicate）
+       是两套，这里做映射；不要为了省事合并它们——AutoMode 的日志靠原词表读。 */
     const recordResult: CaptureRecord['result'] = outcome.status === 'captured'
-      ? 'captured'
+      ? 'saved'
       : outcome.status === 'skipped'
-        ? 'skipped'
+        ? 'duplicate'
         : outcome.status === 'rate_limited'
           ? 'rate_limited'
           : 'failed';

@@ -32,7 +32,7 @@ const record = (key: string): CaptureRecord => ({
   url: `https://example.com/${key}`,
   domain: 'example.com',
   capturedAt: new Date().toISOString(),
-  result: 'captured',
+  result: 'saved',
 });
 
 describe('capture store', () => {

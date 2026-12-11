@@ -289,8 +289,21 @@ body { min-width: 320px; }
 .recent-meta .mono { color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta .muted { flex: 0 0 auto; }
 
-.result { margin-left: auto; flex: 0 0 auto; font-size: 10px; color: var(--fg); }
-.result--captured { color: var(--success); }
+/* 状态 pill：形态照原型（圆角 + 描边 + 淡字色），配色沿用本仓的语义变量，
+   不引入原型的 #0285FF / #f28db6 —— 整体主题切换是另一个决定（见 Sprint Plan/00-VISUAL-BASELINE.md）。 */
+.result {
+  margin-left: auto; flex: 0 0 auto;
+  font-size: 10px; font-weight: 500;
+  padding: 1px 6px; border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.result--saved { color: var(--success); }
+.result--promoted { color: var(--success); }
+.result--duplicate { color: var(--muted); }
+.result--queued { color: var(--pending); }
+.result--draft { color: var(--pending); }
+.result--unclassified { color: var(--faint); }
 .result--failed,
 .result--rate_limited { color: var(--error); }
 

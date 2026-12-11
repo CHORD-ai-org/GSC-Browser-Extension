@@ -10,9 +10,14 @@ function relativeTime(iso: string): string {
   return `${Math.floor(hours / 24)} 天前`;
 }
 
+/* 文案照原型 ChromeSidePanel 的词表，不自创。 */
 const RESULT_LABEL: Record<CaptureRecord['result'], string> = {
-  captured: '已捕获',
-  skipped: '跳过',
+  saved: '已入库',
+  duplicate: '已去重跳过',
+  queued: '待同步队列',
+  unclassified: '暂不归类',
+  draft: '草稿待整理',
+  promoted: '已转正入库',
   failed: '失败',
   rate_limited: '限流',
 };

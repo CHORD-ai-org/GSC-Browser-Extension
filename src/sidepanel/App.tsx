@@ -3,6 +3,7 @@ import { loadAutoState, saveAutoConfig } from '../auto/store.ts';
 import { DEFAULT_AUTO_CONFIG, type AutoConfig, type AutoEvent } from '../auto/types.ts';
 import { buildBatchBody, dedupeKey, newIdempotencyKey } from '../lib/capture.ts';
 import { addCaptureRecord, deviceId, lastContextIds, loadCaptureState, setLastContextIds } from '../lib/captureStore.ts';
+import { enqueue, flushQueue, readQueue, type QueuedCapture } from '../lib/queue.ts';
 import { loadContextState, noteContextViewed, type ContextState } from '../lib/contextStore.ts';
 import {
   addContextMember,
@@ -37,9 +38,27 @@ import Header from '../ui/Header.tsx';
 import RecentCaptures from '../ui/RecentCaptures.tsx';
 import SettingsView from '../ui/SettingsView.tsx';
 
+/**
+ * 把队列里的条目发给后端。幂等键复用入队时那个（`entry.key`）——
+ * 重新生成会让后端当成新条目，同一页面被重复入库。
+ */
+async function sendQueuedCapture(
+  settings: Settings,
+  entry: QueuedCapture,
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  if (entry.kind === 'link') {
+    const write = await createLinkItem(settings, entry.body, entry.key);
+    return { ok: write.ok, error: write.error };
+  }
+  const outcome = await ingestPage(settings, entry.body, entry.key);
+  if (outcome.status === 'captured') return { ok: true };
+  if (outcome.status === 'skipped') return { ok: true, skipped: true };
+  return { ok: false, error: outcome.error };
+}
+
 function resultOf(status: CaptureOutcome['status']): CaptureRecord['result'] {
-  if (status === 'captured') return 'captured';
-  if (status === 'skipped') return 'skipped';
+  if (status === 'captured') return 'saved';
+  if (status === 'skipped') return 'duplicate';
   if (status === 'rate_limited') return 'rate_limited';
   return 'failed';
 }
@@ -71,6 +90,18 @@ export default function App() {
     const connection = await probe(next);
     setStatus(connection);
     if (connection === 'connected') {
+      /* 连上了就把离线队列冲掉。成功（含后端去重跳过）的出队，失败的留着。 */
+      const queuedNow = await readQueue();
+      if (queuedNow.length > 0) {
+        const outcome = await flushQueue((entry: QueuedCapture) => sendQueuedCapture(next, entry));
+        if (outcome.sent + outcome.skipped > 0) {
+          const recordsNow = await loadCaptureState();
+          setRecords(recordsNow.records);
+          setMessage(`离线队列已同步 ${outcome.sent + outcome.skipped} 条`);
+        } else if (outcome.remaining > 0) {
+          setMessage(`离线队列仍有 ${outcome.remaining} 条待同步`);
+        }
+      }
       const listed = await listContexts(next);
       setContexts(listed.ok ? listed.contexts : []);
     } else {
@@ -180,6 +211,48 @@ export default function App() {
     if (!draft || busy) return;
     setBusy(true);
     setMessage('捕获中…');
+
+    /* 离线：不假装成功，直接入队。判据用连接探针的 status（不是 navigator.onLine）——
+       后端挂了但网络通时 onLine 为 true，那时排队才是对的。 */
+    if (status !== 'connected') {
+      const isLink = draft.mode === 'link';
+      const offlineBody = isLink
+        ? {
+            type: 'raw.document',
+            title: draft.title,
+            domain: 'knowledge',
+            origin: 'user',
+            source_label: 'browser:link',
+            fields: { content_text: draft.url, locator: draft.url },
+          }
+        : await buildBatchBody(settings, {
+            title: draft.title,
+            text: draft.text,
+            url: draft.url,
+            sessionId: await deviceId(),
+          });
+      const pending = await enqueue({
+        kind: isLink ? 'link' : 'batch',
+        body: offlineBody,
+        title: draft.title,
+        url: draft.url,
+        domain: new URL(draft.url).hostname,
+        mode: draft.mode,
+      });
+      const queuedRecord: CaptureRecord = {
+        key: await dedupeKey(draft.url, draft.text),
+        title: draft.title,
+        url: draft.url,
+        domain: new URL(draft.url).hostname,
+        capturedAt: new Date().toISOString(),
+        result: 'queued',
+      };
+      await addCaptureRecord(queuedRecord);
+      setRecords((previous) => [queuedRecord, ...previous.filter((r) => r.key !== queuedRecord.key)].slice(0, 20));
+      setMessage(`已存入离线待同步队列（${pending} 条待同步）`);
+      setBusy(false);
+      return;
+    }
 
     let outcome: CaptureOutcome;
     let itemId: string | undefined;

@@ -49,7 +49,7 @@ describe('auto orchestrator', () => {
 
     expect(event.result).toBe('captured');
     expect(addMember).toHaveBeenCalledWith(settings, 'ctx_1', 'raw_1', expect.any(String));
-    expect(base.records[0]?.result).toBe('captured');
+    expect(base.records[0]?.result).toBe('saved');
     expect(base.events).toHaveLength(1);
   });
 
