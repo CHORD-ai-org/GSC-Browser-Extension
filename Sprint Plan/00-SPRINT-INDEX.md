@@ -26,24 +26,20 @@ Status: `OPEN` — 2026-12-11。
 - 安全阀：2s 防抖、1 槽队列、10/min 令牌桶、429 `Retry-After`、密码框与敏感路径跳过
 - 视觉：单色、1px 边框、单列、无卡片（`VISUAL_DESIGN_GUIDE.md`）
 
-## 2. 待确认（不确认就无法写 Sprint）
+## 2. 原型位置（已确认，2026-12-11）
 
-**「那个浏览器扩展的 UI/UX 原型」在哪？**
+`D://github downloads\GSC_UI-main\GSC_UI-main` — React+Vite 工程，扩展部分 4445 行：
 
-我在以下位置都找过，**没有扩展原型**：
+| 文件 | 行数 | 作用 |
+|---|---|---|
+| `src/components/extension/ChromeSidePanel.tsx` | 1619 | **主视觉基准**：侧边面板全貌 |
+| `src/components/extension/ExtensionSettingsView.tsx` | 1442 | 扩展设置页 |
+| `src/components/extension/FloatingSelectionPopover.tsx` | 119 | 选中文字后的浮动气泡 |
+| `src/components/extension/SiteFavicons.tsx` | 127 | 按 host 显示站点图标 |
+| `src/pages/ExtensionPrototypePage.tsx` | 868 | 4 个场景的陈列页 |
+| `src/data/extensionPages.ts` | 176 | 4 个场景数据 |
 
-| 查过的位置 | 结果 |
-|---|---|
-| `GSC/ui-prototype/shots/` | 320 张，全是**主应用**（overview/raw/objects/canvas/clusters…） |
-| `GSC/ui-prototype/refs/` | 5 张，是主应用侧栏动画/外壳/composer/画布/logo |
-| `GSC/docs/*.md` | 没有任何文件提到 extension |
-| `GSC/*.miora` | 两个设计文件，引用的是主应用截图（`01-overview.png`） |
-| 扩展项目自身 | 只有已实现代码 + `VISUAL_DESIGN_GUIDE.md`，无原型 |
-
-**需要你指出：**
-
-- 文件路径（png / html / figma 导出 / 截图文件夹），或
-- 「就是主应用那套视觉，套到扩展上」——若是这个意思，Sprint 内容完全不同（不是"应用原型"，而是"统一视觉语言"）
+**4 个场景**覆盖了扩展的全部状态：未捕获页 / 自动规则命中 / 重复内容 / 被排除域名。
 
 ## 3. 已知功能缺口（无论原型在哪都要补）
 
@@ -51,21 +47,24 @@ Status: `OPEN` — 2026-12-11。
 
 | # | 缺口 | 说明 |
 |---|---|---|
-| 1 | 浮动选区气泡 | 主前端有（选中文本后原地出现），扩展只有 side panel 内的选区捕获 |
-| 2 | 站点图标 | 主前端按 host 显示 favicon；扩展当前是通用图标 |
-| 3 | 离线队列 | 主前端有 offline 队列 + first-flight 回执；扩展写入失败即丢 |
-| 4 | autoRules 粒度 | 主前端是「规则对象」，扩展是「host 白/黑名单」 |
-| 5 | excludedDomains | 主前端单独一档，扩展混在白名单里 |
+| 1 | 浮动选区气泡 | 原型 `FloatingSelectionPopover.tsx` 有；扩展只有 panel 内捕获 → **S2** |
+| 2 | 站点图标 | 原型 `SiteFavicons.tsx` 有；扩展是通用图标 → **S2** |
+| 3 | **离线队列** | 原型有 6 态含「待同步队列」；扩展写入失败即丢 → **S1** |
+| 4 | autoRules 粒度 | 原型是「规则对象」，扩展是 host 白/黑名单 → **S4** |
+| 5 | excludedDomains | 原型单独一档，扩展混在白名单里 → **S4** |
+| 6 | 快捷键参考 | 原型有；扩展无 → **S3** |
+| 7 | 账户绑定引导 | 原型「尚未绑定 · 点击前往绑定」；扩展只有 PAT 输入框 → **S3** |
 
 ## 4. Sprint 路线（原型确认后细化）
 
-| Sprint | 主题 | 前置 |
-|---|---|---|
-| S1 | 视觉对齐（把原型落到 side panel / 气泡 / 状态件） | **原型确认** |
-| S2 | 浮动选区气泡 + 站点图标 | S1 的令牌 |
-| S3 | 离线队列 + 写入失败重试（对齐 first-flight） | 无 |
-| S4 | autoRules 对象化 + excludedDomains 拆分 | 设置页改造 |
-| S5 | 与线上 GSC 联调（`app.gsc.chordai.it.com`） | 线上已通（已就绪） |
+| Sprint | 主题 | 文档 | 前置 |
+|---|---|---|---|
+| **S1** | **捕获状态 6 态 + 离线队列 + 去重反馈** | `01-S1-STATES-AND-OFFLINE-QUEUE.md` | 无（可立即开工） |
+| S2 | 浮动选区气泡 + 站点图标 | 待写 | S1 的状态词表 |
+| S3 | 快捷键参考 + 账户绑定引导态 | 待写 | S1 |
+| S4 | autoRules 对象化 + excludedDomains 拆分 | 待写 | 设置页改造 |
+| S5 | 设置页视觉对齐（1442 行原型） | 待写 | S1 的令牌 |
+| S6 | 与线上 GSC 联调 | 待写 | 线上已通 |
 
 ## 5. 每个 Sprint 的验收（沿用主仓口径）
 
