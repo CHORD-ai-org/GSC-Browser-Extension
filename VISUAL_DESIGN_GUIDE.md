@@ -295,3 +295,43 @@ Quiet, precise, minimal, and technically mature.
 ### Final Design Principle
 
 **The interface should disappear when the user is working, and become immediately useful when the user needs it.**
+
+---
+
+## 修订 2026-12-11：以 `/extension` 原型为准（方案 A，创始人决定）
+
+本文档上方「Vercel-inspired 单色极简」的方向**被替代**。新基准是
+`D://github downloads\GSC_UI-main\GSC_UI-main` 的 `/extension` 路由（原型已跑起来截图存档于
+`GSC/ui-prototype/shots/ext-proto-overview.png`）。
+
+### 取到的实际值（从原型代码提取，不是估的）
+
+| 用途 | 值 |
+|---|---|
+| 主强调色（主按钮 / 选中态） | `#0285FF` |
+| 主强调按下态 | `#0051c3` |
+| 深色卡片底 | `#1c222e` |
+| 浅蓝强调（链接 / 高亮） | `#7CC0FF` |
+| Auto Mode 活跃（粉） | `#f28db6` |
+| Auto Mode 活跃按下 | `#be366f` |
+
+### 形态
+
+| 项 | 规则 |
+|---|---|
+| 面板宽度 | ~340px（原型实测） |
+| 容器 | **圆角卡片**（不再是"无卡片 + 1px 细边框"） |
+| 分段控件 | `Page / Selection / Link`，选中态填充主强调色 |
+| 主按钮 | 全宽、实心主强调色、无图标 |
+| 状态标签 | 圆角 pill，彩色（绿=已入库/已转正，灰=已去重，琥珀=待同步/草稿，红=失败） |
+| 底色 | 深色（`#0a0a0a` ~ `#1c222e`） |
+
+### 与旧规范的冲突处理
+
+旧文档的「Prefer 1px neutral borders」「monochrome」两条**不再适用于 side panel**。
+保留它们作为**设置页/高密度列表**的次级规则（那里单色更耐读）——这条是我的建议，你可以否掉。
+
+### 落地状态
+
+- 已完成：状态 pill（`src/sidepanel/styles.css` 的 `.result--*`），配色暂用本仓语义变量
+- 未完成：整体深色主题、卡片圆角、分段控件、主按钮 → 见 `Sprint Plan/02-S2-VISUAL-REBUILD.md`
