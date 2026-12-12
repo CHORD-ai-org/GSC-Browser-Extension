@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+/**
+ * 把 Side Panel 渲染成一个自包含的静态 HTML（内联 CSS + JS），用于截图与视觉验收。
+ * 用法：
+ *   node scripts/preview.mjs                     # 当前视觉 → preview-dist/after.html
+ *   node scripts/preview.mjs --rev HEAD --out before.html
+ *   node scripts/preview.mjs --open              # 同时复制一份 index.html 便于预览
+ *
+ * --rev 用 git 里某个提交的 styles.css，用来拍「改前」。
+ */
+import { execSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const valueOf = (flag) => {
+  const index = args.indexOf(flag);
+  return index >= 0 ? args[index + 1] : undefined;
+};
+
+const outName = valueOf('--out') ?? 'index.html';
+const rev = valueOf('--rev');
+
+const cssPath = join(root, 'src/sidepanel/styles.css');
+const css = rev ? execSync(`git show ${rev}:src/sidepanel/styles.css`, { cwd: root, encoding: 'utf8' }) : readFileSync(cssPath, 'utf8');
+
+const bundle = await build({
+  entryPoints: [join(root, 'preview/main.tsx')],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  jsx: 'automatic',
+  target: 'chrome114',
+  minify: true,
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning',
+});
+
+const js = bundle.outputFiles[0].text.replace(/<\/script>/g, '<\\/script>');
+
+const shell = `
+  html, body { background: #07090c; }
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 28px 20px;
+    min-height: 100vh;
+  }
+  #root.panel {
+    width: 340px;
+    height: 760px;
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid #262c37;
+    border-radius: 12px;
+  }
+`;
+
+const htmlFor = (view) => `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GSC Side Panel — preview${rev ? ` (${rev})` : ''}${view ? ` · ${view}` : ''}</title>
+    <style>${css}</style>
+    <style>${shell}</style>
+  </head>
+  <body>
+    <div id="root" class="panel"></div>
+    ${view ? `<script>window.__GSC_PREVIEW_VIEW__='${view}';</script>` : ''}<script>${js}</script>
+  </body>
+</html>
+`;
+
+const outDir = join(root, 'preview-dist');
+mkdirSync(outDir, { recursive: true });
+
+const base = outName.replace(/\.html$/, '');
+const variants = [['', ''], ['draft', '.draft'], ['settings', '.settings']];
+for (const [view, suffix] of variants) {
+  const file = join(outDir, `${base}${suffix}.html`);
+  writeFileSync(file, htmlFor(view));
+  console.log(`✓ ${file}（${(Buffer.byteLength(htmlFor(view)) / 1024).toFixed(0)} KB${rev ? ` · styles from ${rev}` : ''}${suffix ? ` · ${view}` : ''}）`);
+}
+
+if (args.includes('--open')) {
+  writeFileSync(join(outDir, 'index.html'), htmlFor(''));
+}

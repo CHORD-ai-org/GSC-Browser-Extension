@@ -1,12 +1,14 @@
 {
   "name": "gsc-browser-extension",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build && vite build --config vite.content.config.ts",
+    "package": "npm run check && npm test && npm run build && node scripts/package.mjs",
+    "preview": "node scripts/preview.mjs --open --out after.html",
     "dev": "vite build --watch"
   },
   "dependencies": {
@@ -18,6 +20,7 @@
     "@types/chrome": "^0.0.260",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "adm-zip": "^0.6.1",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"

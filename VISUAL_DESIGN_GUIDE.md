@@ -331,7 +331,28 @@ Quiet, precise, minimal, and technically mature.
 旧文档的「Prefer 1px neutral borders」「monochrome」两条**不再适用于 side panel**。
 保留它们作为**设置页/高密度列表**的次级规则（那里单色更耐读）——这条是我的建议，你可以否掉。
 
-### 落地状态
+### 落地状态（2026-12-12 更新）
 
-- 已完成：状态 pill（`src/sidepanel/styles.css` 的 `.result--*`），配色暂用本仓语义变量
-- 未完成：整体深色主题、卡片圆角、分段控件、主按钮 → 见 `Sprint Plan/02-S2-VISUAL-REBUILD.md`
+已在 `src/sidepanel/styles.css` 全部落地，组件不再写死色值：
+
+| 令牌 | 值 | 用途 |
+|---|---|---|
+| `--bg` | `#0f1115` | 面板底 |
+| `--subtle` | `#1c222e` | 卡片底 |
+| `--surface-2` | `#171c26` | 卡片内次级容器（分段控件底、列表行、输入框） |
+| `--border` / `--border-strong` | `#2a303c` / `#3a4354` | 边框 / 悬停边框 |
+| `--fg` | `#e8eaed` | 主文字（13.2:1 on 卡片底） |
+| `--muted` | `#9aa0a6` | 次要文字（6.0:1） |
+| `--faint` | `#848c9c` | 标签等装饰小字（4.7:1；比计划的 `#6b7280` 提亮，为满足 4.5:1） |
+| `--accent` / `--accent-active` | `#0285FF` / `#0051c3` | 主按钮、分段选中 |
+| `--accent-soft` | `#7CC0FF` | 深色下的强调文字 / 聚焦环 |
+| `--auto` / `--auto-active` | `#f28db6` / `#be366f` | Auto Mode 活跃 |
+| `--success` / `--pending` / `--error` | `#4ade80` / `#fbbf24` / `#f87171` | 状态 pill（深色下提亮原语义色） |
+| `--radius-card` / `--radius-control` | `8px` / `6px` | 卡片 / 控件圆角 |
+
+`html { color-scheme: dark }`（`:root` 内）已加，原生 `<select>` / `<input>` 在深色下不闪白底。
+
+已知取舍：主按钮白字 on `#0285FF` 实测 3.62:1，低于 AA 正文的 4.5:1，但与原型的取色一致；
+若无障碍审计要求达标，把 `--accent` 改为 `#0070e0`（4.78:1）即可，只改一个变量。
+
+对照截图由离线预览 harness 产出（`npm run preview` → `preview-dist/{before,after}.png`）。

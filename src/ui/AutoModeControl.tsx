@@ -23,13 +23,13 @@ export default function AutoModeControl({ config, lastEvent, onToggle, onOpenSet
       ? '自动模式 · 已暂停'
       : lastEvent?.result === 'rate_limited'
         ? '自动模式 · 限流中'
-        : '自动模式 · 已开启';
+        : '监听中 · 待命中';
 
   return (
     <section className="section auto-control" aria-label="Auto mode">
       <div className="auto-row">
         <button className="auto-label" type="button" onClick={onOpenSettings}>Auto Mode</button>
-        <span className="auto-status muted">{status}</span>
+        <span className={`auto-status ${config.enabled && !config.paused ? 'auto-status--live' : ''}`}>{status}</span>
         <button
           className={`switch ${config.enabled ? 'switch--on' : ''}`}
           type="button"

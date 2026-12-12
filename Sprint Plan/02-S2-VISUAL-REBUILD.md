@@ -1,6 +1,6 @@
 # S2 — 视觉重构（方案 A：以原型为准）
 
-Status: `PROPOSED` — 2026-12-11。创始人已选 **A**（见 `00-VISUAL-BASELINE.md`）。
+Status: `IMPLEMENTED` — 2026-12-12。创始人已选 **A**（见 `00-VISUAL-BASELINE.md`）。
 基准：`GSC_UI-main/src/components/extension/ChromeSidePanel.tsx`，截图 `GSC/ui-prototype/shots/ext-proto-overview.png`。
 
 ## 1. Purpose
@@ -91,3 +91,29 @@ Status: `PROPOSED` — 2026-12-11。创始人已选 **A**（见 `00-VISUAL-BASEL
 | 深色下对比度不足 | 每条文字都过一遍对比度，`--faint` 只用于非必要信息 |
 | 原生控件在白底闪一下 | `html { color-scheme: dark; }` 放在 html 而非 body |
 | 改样式改出布局跳动 | 每个组件改完立刻截图对比，不攒着一起看 |
+
+## 9. 执行记录（2026-12-12）
+
+| 项 | 结果 |
+|---|---|
+| 令牌层 | 已按 §2.1 全量替换；容器色另加 `--surface-2`（分段控件底 / 列表行 / 输入框），`--border-strong` 给悬停与开关描边 |
+| 六个组件 | Header（状态 pill）/ CurrentPage（圆角卡）/ CapturePanel（分段控件 + 全宽实心主按钮）/ ContextPicker / AutoModeControl（`监听中 · 待命中` + 粉色开关）/ RecentCaptures（行卡 + 彩色 pill）；CapturePreview、ContextAccess、SettingsView、AutoSettings 一并过令牌 |
+| `color-scheme: dark` | 在 `:root`（即 html）上，设置页原生 `<select>` 已确认不闪白底 |
+| 硬编码色值 | `src/**/*.{ts,tsx}` 中 0 处；只在 `styles.css` 的令牌表与按钮白字/开关白点上出现 |
+| 对比度（实测） | fg 13.2:1 / 15.7:1，muted 6.0:1，faint 4.7:1，accent-soft 8.2:1，auto 7.0:1，pill 5.8–9.6:1 |
+| 已知取舍 | 主按钮白字 on `#0285FF` = 3.62:1（与原型取色一致，未达 AA 正文 4.5:1）；若要达标把 `--accent` 换成 `#0070e0`（4.78:1），单变量改动 |
+| 截图口径 | 新增 `preview/` + `npm run preview`：用 stub 的 `chrome.*`/`fetch` 渲染真实组件成自包含 HTML，再用无头 Chrome 出图；`preview-dist/` 已 gitignore |
+| 门禁 | `npm run package` 全绿：tsc 0 错 · 58 tests · build ✓ · zip 校验通过 |
+
+改动文件：`src/sidepanel/styles.css`（重写）· `src/sidepanel/App.tsx`（状态行移到主按钮上方 + `role=status`）·
+`src/ui/AutoModeControl.tsx`（状态文案与 live 样式）· `package.json`（version/package/preview）·
+`scripts/package.mjs`、`scripts/preview.mjs`、`preview/main.tsx`（新增）。
+
+对比截图已存档（同一渲染器、同一状态）：
+
+| 文件 | 内容 |
+|---|---|
+| `docs/s2-before.png` | 改前：浅色单色细边框、无卡片 |
+| `docs/s2-after.png` | 改后：深色卡片、蓝色分段控件、粉色 Auto Mode |
+| `docs/s2-after-draft.png` | 改后 + 预览卡与可点的全宽主按钮 |
+| `docs/s2-after-settings.png` | 改后设置页，原生 `<select>` 深色

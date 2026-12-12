@@ -398,7 +398,6 @@ export default function App() {
     <div className="app">
       <Header status={status} onSettings={() => setShowSettings(true)} />
       <CurrentPage page={page} />
-      <p className={`status-line ${busy ? 'status-line--busy' : ''}`}>{message}</p>
       <AutoModeControl
         config={autoConfig}
         lastEvent={autoEvents[0]}
@@ -415,6 +414,7 @@ export default function App() {
         onClearDefault={() => void clearDefault()}
       />
       <div className="action-row">
+        <p className={`status-line ${busy ? 'status-line--busy' : ''}`} role="status" aria-live="polite">{message}</p>
         <button className="primary" type="button" disabled={!canCapture} onClick={() => void confirmCapture()}>
           {busy ? '捕获中…' : '捕获到 GSC'}
         </button>

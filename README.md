@@ -16,7 +16,9 @@ Current: **Manual Capture + Auto Mode + Context Access**.
 - Context Access: up to 5 recent contexts, up to 5 related resources, deep links into GSC.
 - Auto Mode: exact-host allow/exclude, optional per-host default Context, active-tab whole-page capture.
 - Auto safeguards: 2s debounce, 1-slot queue, 10/min token bucket, 429 `Retry-After`, password-field and sensitive-path skip.
-- Visual tokens from `VISUAL_DESIGN_GUIDE.md`: monochrome, 1px borders, single column, no cards.
+- Visual language from the `/extension` prototype (option A): dark surface `#0f1115`, rounded
+  cards `#1c222e`, `#0285FF` primary action, pink Auto Mode accent, colored status pills.
+  Tokens live in `src/sidepanel/styles.css`; no component hardcodes a color.
 
 ## Setup
 
@@ -65,7 +67,14 @@ Without this, the panel shows `CORS 未配置`. It never claims a successful con
 | `npm run check` | Type check |
 | `npm test` | Unit tests |
 | `npm run build` | Production build |
+| `npm run package` | check + test + build, then validate manifest and emit `release/gsc-extension-<version>.zip` |
+| `npm run preview` | Render the real panel to a standalone HTML (`preview-dist/`) for screenshots |
 | `npm run dev` | Watch build; reload the extension manually |
+
+The packaging script fails loudly if the manifest version drifts from `package.json`, the
+description exceeds 132 characters, an icon is missing or the wrong size, `side_panel` or the
+service worker points at a non-existent file, an HTML page references a missing asset, or a
+sourcemap sneaks into `dist/`. The zip puts `manifest.json` at its root, which is what CWS expects.
 
 ## Layout
 
@@ -74,8 +83,12 @@ public/manifest.json      MV3 declaration
 src/sidepanel/            Side Panel entry and styles
 src/ui/                   Header, status dot, current page, settings
 src/lib/                  Storage, probe, error labels, page helpers
-src/background/           Toolbar → Side Panel behavior
+src/background/           Toolbar → Side Panel behavior, auto capture triggers
+src/auto/                 Auto Mode rules, scheduler, limiter, orchestrator
+preview/                  Offline render harness (stubbed chrome.*, not shipped)
+scripts/                  package.mjs, preview.mjs
 tests/                    Vitest unit tests
+docs/privacy-policy.md    Privacy policy copy to publish before CWS submission
 ```
 
 ## Limitations
@@ -84,7 +97,8 @@ tests/                    Vitest unit tests
 - Context Access is read-only; no context search, graph, or editing.
 - No auth flow; PAT is entered manually.
 - No GSC-side capture status endpoint; recent rows show local results only.
-- Chrome Web Store publishing and dark theme are out of scope.
+- Store listing is not submitted yet: screenshots (1280×800), promo tile, and the hosted privacy
+  page are still pending. Publishing needs a real GSC instance with real data.
 
 ## Documents
 
@@ -93,4 +107,6 @@ tests/                    Vitest unit tests
 - `PHASE_2_EXEC_PLAN.md` — Manual Capture task cards, decision gate, F2.0 record.
 - `PHASE_3_EXEC_PLAN.md` — Auto Mode plan and execution record.
 - `PHASE_4_EXEC_PLAN.md` — Context Access task cards and acceptance criteria.
-- `VISUAL_DESIGN_GUIDE.md` — visual direction.
+- `Sprint Plan/` — current roadmap (read `05-MASTER-PLAN.md` first).
+- `VISUAL_DESIGN_GUIDE.md` — visual direction; revision section holds the implemented tokens.
+- `docs/privacy-policy.md` — privacy policy text for the CWS listing.
