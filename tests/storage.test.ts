@@ -34,8 +34,12 @@ describe('settings storage', () => {
   });
 
   it('round-trips saved settings', async () => {
-    const next = { apiBase: 'https://gsc.example', webBase: 'https://web.example', token: 'pat-1' };
+    const next = { apiBase: 'https://gsc.example', webBase: 'https://web.example', token: 'pat-1', locale: 'en-US' as const };
     await saveSettings(next);
     expect(await loadSettings()).toEqual(next);
+  });
+
+  it('defaults the interface language to follow the browser', async () => {
+    expect((await loadSettings()).locale).toBe('auto');
   });
 });

@@ -72,13 +72,58 @@ if (manifest.version !== pkg.version) {
   fail(`版本不一致：manifest ${manifest.version} / package.json ${pkg.version}`);
 }
 
-const name = String(manifest.name ?? '');
-if (!name) fail('manifest.name 缺失');
-if (name.length > NAME_MAX) fail(`name 超限：${name.length}/${NAME_MAX} 字符`);
-if (!String(manifest.description ?? '').trim()) fail('manifest.description 缺失');
-if (String(manifest.description ?? '').length > DESCRIPTION_MAX) {
-  fail(`description 超限：${String(manifest.description).length}/${DESCRIPTION_MAX} 字符`);
+/* ---------- 多语言文案（manifest 用 __MSG_x__ 引用） ---------- */
+
+const defaultLocale = String(manifest.default_locale ?? '');
+if (!defaultLocale) fail('default_locale 缺失：manifest 用 __MSG_ 引用文案时必须声明');
+
+const localesDir = join(dist, '_locales');
+const localeNames = existsSync(localesDir)
+  ? readdirSync(localesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+  : [];
+if (localeNames.length === 0) fail('_locales/ 缺失（界面文案与商店名称都靠它）');
+else if (defaultLocale && !localeNames.includes(defaultLocale)) {
+  fail(`_locales/${defaultLocale} 缺失（default_locale 指向的目录不存在）`);
 }
+
+function messagesOf(locale) {
+  const file = join(localesDir, locale, 'messages.json');
+  if (!existsSync(file)) return {};
+  try {
+    return readJson(file);
+  } catch (error) {
+    fail(`_locales/${locale}/messages.json 无法解析：${error.message}`);
+    return {};
+  }
+}
+
+function resolveMessage(value, locale) {
+  const raw = String(value ?? '');
+  const match = /^__MSG_([A-Za-z0-9_]+)__$/.exec(raw);
+  if (!match) return raw;
+  const entry = messagesOf(locale)[match[1]];
+  if (!entry || typeof entry.message !== 'string' || !entry.message.trim()) {
+    fail(`_locales/${locale} 缺少可用文案 __MSG_${match[1]}__`);
+    return '';
+  }
+  return entry.message;
+}
+
+const localized = localeNames.map((locale) => ({
+  locale,
+  name: resolveMessage(manifest.name, locale),
+  description: resolveMessage(manifest.description, locale),
+}));
+
+for (const entry of localized) {
+  if (!entry.name) fail(`_locales/${entry.locale} 的名称为空`);
+  if (entry.name.length > NAME_MAX) fail(`_locales/${entry.locale} 名称超限：${entry.name.length}/${NAME_MAX} 字符`);
+  if (!entry.description) fail(`_locales/${entry.locale} 的描述为空`);
+  if (entry.description.length > DESCRIPTION_MAX) {
+    fail(`_locales/${entry.locale} 描述超限：${entry.description.length}/${DESCRIPTION_MAX} 字符`);
+  }
+}
+
 if (!manifest.minimum_chrome_version) {
   fail('minimum_chrome_version 缺失（sidePanel 需要 114）');
 }
@@ -168,8 +213,8 @@ const unpacked = files.reduce((sum, file) => sum + statSync(file).size, 0);
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 const manifestNotes = [];
-manifestNotes.push(`${name} ${manifest.version}`);
-manifestNotes.push(`${manifest.description.length}/${DESCRIPTION_MAX} 字符描述`);
+manifestNotes.push(manifest.version);
+manifestNotes.push(`${localeNames.length} 个语言（${localeNames.join(' / ')}）`);
 manifestNotes.push(`最低 Chrome ${manifest.minimum_chrome_version}`);
 
 console.log(`✓ ${zipName}`);
@@ -177,6 +222,9 @@ console.log(`  文件数   ${files.length}`);
 console.log(`  解压体积 ${kb(unpacked)}`);
 console.log(`  zip 体积 ${kb(zipSize)}（${raw.length === zipSize ? '写盘一致' : '体积读取异常'}）`);
 console.log(`  清单     ${manifestNotes.join(' · ')}`);
+for (const entry of localized) {
+  console.log(`  文案     ${entry.locale.padEnd(6)} ${entry.name} · 描述 ${entry.description.length}/${DESCRIPTION_MAX}`);
+}
 console.log(`  输出     ${zipPath}`);
 for (const note of notes) console.log(`  备注     ${note}`);
 

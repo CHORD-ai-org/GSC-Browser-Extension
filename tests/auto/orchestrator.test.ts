@@ -8,6 +8,7 @@ const settings: Settings = {
   apiBase: 'http://127.0.0.1:8788',
   webBase: 'http://localhost:5174',
   token: 'pat',
+  locale: 'auto',
 };
 
 function deps(overrides: Partial<AutoDeps> = {}): AutoDeps & { events: AutoEvent[]; records: CaptureRecord[] } {

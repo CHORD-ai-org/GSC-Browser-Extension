@@ -38,3 +38,6 @@ Thumbs.db
 # preview harness output
 preview-dist/
 release/
+
+# WorkBuddy session artifact
+*.miora

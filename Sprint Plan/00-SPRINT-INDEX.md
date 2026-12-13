@@ -27,7 +27,8 @@ Status: `OPEN` — 2026-12-11。
 - Context Access：最多 5 个最近上下文、5 个相关资源、深链回 GSC
 - Auto Mode：按 host 白/黑名单、可选 per-host 默认 Context、活动标签整页捕获
 - 安全阀：2s 防抖、1 槽队列、10/min 令牌桶、429 `Retry-After`、密码框与敏感路径跳过
-- 视觉：单色、1px 边框、单列、无卡片（`VISUAL_DESIGN_GUIDE.md`）
+- 视觉：深色底 + 每段一个带色调的圆角 block + 胶囊分段 + 蓝色 CTA + 粉色 Auto（照 `/extension` 原型；令牌见 `VISUAL_DESIGN_GUIDE.md` 修订节）
+- 三语：`zh-CN` / `zh-TW` / `en-US`，商店名与面板全部文案都本地化（`public/_locales` + `src/i18n`）
 
 ## 2. 原型位置（已确认，2026-12-11）
 
@@ -51,7 +52,7 @@ Status: `OPEN` — 2026-12-11。
 | # | 缺口 | 说明 |
 |---|---|---|
 | 1 | 浮动选区气泡 | 原型 `FloatingSelectionPopover.tsx` 有；扩展只有 panel 内捕获 → **S2** |
-| 2 | 站点图标 | 原型 `SiteFavicons.tsx` 有；扩展是通用图标 → **S2** |
+| 2 | 站点图标 | ✅ 2026-12-13 已实现（真实 favIconUrl + 首字母块回落）→ `SiteFavicon.tsx` |
 | 3 | **离线队列** | 原型有 6 态含「待同步队列」；扩展写入失败即丢 → **S1** |
 | 4 | autoRules 粒度 | 原型是「规则对象」，扩展是 host 白/黑名单 → **S4** |
 | 5 | excludedDomains | 原型单独一档，扩展混在白名单里 → **S4** |
@@ -71,7 +72,7 @@ Status: `OPEN` — 2026-12-11。
 |---|---|---|---|
 | **S1** | 捕获状态 6 态 + 离线队列 + 去重反馈 | `01-S1-...md` ✅ 逻辑已实现 | 无 |
 | **S2** | **视觉重构（方案 A：深色卡片 + 蓝色主按钮）** | `02-S2-VISUAL-REBUILD.md` ✅ 2026-12-12 已实现 | S1 令牌（已定色值） |
-| S3 | 浮动选区气泡 + 站点图标 | 待写 | S2 令牌 |
+| S3 | 浮动选区气泡（站点图标 ✅ 已随 S2 第二版完成） | 待写 | S2 令牌 |
 | S4 | 快捷键参考 + 账户绑定引导态 | 待写 | S1 |
 | S5 | autoRules 对象化 + excludedDomains 拆分 | 待写 | 设置页改造 |
 | S6 | 设置页视觉对齐 | `styles.css` 令牌已覆盖，待细调 | S2 |

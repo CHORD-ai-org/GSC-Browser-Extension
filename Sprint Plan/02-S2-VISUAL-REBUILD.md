@@ -117,3 +117,32 @@ Status: `IMPLEMENTED` — 2026-12-12。创始人已选 **A**（见 `00-VISUAL-BA
 | `docs/s2-after.png` | 改后：深色卡片、蓝色分段控件、粉色 Auto Mode |
 | `docs/s2-after-draft.png` | 改后 + 预览卡与可点的全宽主按钮 |
 | `docs/s2-after-settings.png` | 改后设置页，原生 `<select>` 深色
+
+## 10. 第二版返工（2026-12-13）：创始人指出「与你给的原型不匹配 / 没做多语言」
+
+第一版做成了「统一深色卡片堆栈」，丢掉了原型的两件事：**每段一个带色调的色块**，以及**三语**。
+对照原型 `ChromeSidePanel.tsx` 逐段重做：
+
+| 原型元素 | 第二版做法 |
+|---|---|
+| 六个带色调的 block（页 / 捕获 / Context / Auto / Recent） | `color-mix` 叠在 `--bg` 上，配方写进 `VISUAL_DESIGN_GUIDE.md`；Auto 开/关两套底色 |
+| 顶栏 logo + 账户 + 连接 + 快捷键 + 设置 | `Header.tsx`：`G` 字标 + PAT 绑定态 + 连接态 + 快捷键开关 + 设置 |
+| 当前页卡：favicon + 2 行标题 + 域名 + 状态点 | 新增 `SiteFavicon.tsx`（真实 `tab.favIconUrl`，失败回落域名色相首字母块）；状态由本地记录推导（未捕获/已去重/草稿/队列/已排除） |
+| 分段控件带图标 + 胶囊底 | `Page/Selection/Link` + FileText/Highlighter/Link 内联 SVG |
+| Context Selector 折叠成单行 well + 抽屉 | 摘要行（名字/`+n`/⌘K/箭头）+ 搜索 + 多选 + 「记住上次 Context」开关 + 完成 |
+| Auto Mode 一行开关 + hover 详情 + 站点操作 | 状态文案（关闭/暂停/排除/规则命中/待命）+ 最近一次事件 + 暂停/允许/排除/规则设置 |
+| Recent：`[模式]` 前缀 + 色点 + hover 详情 | 行首 `[自动]`/`[整页]`/`[选区]`/`[链接]`，右侧状态点，详情行常驻占位、hover/focus 显示 |
+| 快捷键面板 | `ShortcutsPanel.tsx`，并且**真的接了键盘**（1/2/3、⌘⏎、⌘K、⌘,） |
+| 三语 `L({zh-CN, zh-TW, en-US})` | `_locales`（商店名/描述）+ `src/i18n`（面板全部文案，`auto` 跟随浏览器，设置里可锁定） |
+
+**刻意没做的两项**（不是漏，是缺契约/缺数据）：
+- 附言备忘输入框：`IngestDoc` 没有 `note` 字段，加了就是假装存进 GSC。
+- 阅读时长 `n min read`：面板在提取正文前拿不到文本。
+
+新增测试：`tests/i18n.test.ts`（三语 key 集一致、占位符一致、`detectLocale` 映射、
+相对时间与数字格式化）。门禁：tsc 0 错 · 68 tests · build ✓ · zip 14 文件 / 106.9 KB / 3 语言。
+截图：`docs/s2-after.png`（简中）、`s2-after-zh-tw.png`、`s2-after-en.png`、
+`s2-after-context.png`（抽屉展开）、`s2-after-draft.png`、`s2-after-settings.png`。
+
+主按钮蓝色从 `#0285FF` 改为 `#0f6fe6`：白字 4.73:1（原型色只有 3.62:1，过不了 AA），
+视觉上仍是同一个蓝，属可读性优先的取舍。

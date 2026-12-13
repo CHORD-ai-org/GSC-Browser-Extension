@@ -10,7 +10,12 @@ export function hostnameOf(rawUrl: string): string | null {
   }
 }
 
-export function pageInfo(title: string, url: string, tabId?: number): PageInfo {
+export function pageInfo(
+  title: string,
+  url: string,
+  tabId?: number,
+  favicon?: string,
+): PageInfo {
   const hostname = hostnameOf(url);
   return {
     title: title.trim() || 'Untitled',
@@ -18,5 +23,6 @@ export function pageInfo(title: string, url: string, tabId?: number): PageInfo {
     hostname: hostname ?? '',
     supported: hostname !== null,
     tabId,
+    favicon: favicon && /^(https?:|data:image\/)/.test(favicon) ? favicon : undefined,
   };
 }

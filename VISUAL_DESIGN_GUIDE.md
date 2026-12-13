@@ -331,28 +331,38 @@ Quiet, precise, minimal, and technically mature.
 旧文档的「Prefer 1px neutral borders」「monochrome」两条**不再适用于 side panel**。
 保留它们作为**设置页/高密度列表**的次级规则（那里单色更耐读）——这条是我的建议，你可以否掉。
 
-### 落地状态（2026-12-12 更新）
+### 落地状态（2026-12-13 第二版：逐块对齐原型）
 
-已在 `src/sidepanel/styles.css` 全部落地，组件不再写死色值：
+第一版把面板做成了「统一深色卡片堆栈」，与原型不符——原型是**每段一个带色调的圆角色块**
+（页/捕获/Context 蓝、Auto 粉、Recent 绿），且顶栏是 logo + 账户 + 连接 + 快捷键 + 设置五个点。
+第二版按原型重做，令牌如下（全部在 `src/sidepanel/styles.css`，组件零硬编码色值）：
 
 | 令牌 | 值 | 用途 |
 |---|---|---|
-| `--bg` | `#0f1115` | 面板底 |
-| `--subtle` | `#1c222e` | 卡片底 |
-| `--surface-2` | `#171c26` | 卡片内次级容器（分段控件底、列表行、输入框） |
-| `--border` / `--border-strong` | `#2a303c` / `#3a4354` | 边框 / 悬停边框 |
-| `--fg` | `#e8eaed` | 主文字（13.2:1 on 卡片底） |
-| `--muted` | `#9aa0a6` | 次要文字（6.0:1） |
-| `--faint` | `#848c9c` | 标签等装饰小字（4.7:1；比计划的 `#6b7280` 提亮，为满足 4.5:1） |
-| `--accent` / `--accent-active` | `#0285FF` / `#0051c3` | 主按钮、分段选中 |
-| `--accent-soft` | `#7CC0FF` | 深色下的强调文字 / 聚焦环 |
+| `--bg` | `#0b0d10` | 面板底（比第一版更深，色块才浮得起来） |
+| `--surface` | `#11141a` | inset well / 抽屉 / 输入框底 |
+| `--border` / `--border-strong` | `#232936` / `#333c4d` | 边框 / 悬停与 kbd 描边 |
+| `--fg` | `#e8eaed` | 主文字 |
+| `--muted` | `#9aa0a6` | 次要文字 |
+| `--faint` | `#828b9b` | 标签 / 元信息（≥4.5:1） |
+| `--accent` / `--accent-active` | `#0f6fe6` / `#0a5ecf` | CTA、分段选中（原型 `#0285FF` 的深色可读版：白字 4.73:1） |
+| `--accent-soft` | `#7cc0ff` | 深色下的强调文字 / 聚焦环 |
 | `--auto` / `--auto-active` | `#f28db6` / `#be366f` | Auto Mode 活跃 |
-| `--success` / `--pending` / `--error` | `#4ade80` / `#fbbf24` / `#f87171` | 状态 pill（深色下提亮原语义色） |
-| `--radius-card` / `--radius-control` | `8px` / `6px` | 卡片 / 控件圆角 |
+| `--success` / `--pending` / `--error` | `#4ade80` / `#fbbf24` / `#f87171` | 状态点 / 状态文字 |
+| `--radius-block` / `--radius-well` / `--radius-control` | `12px` / `10px` / `8px` | 色块 / well/CTA / 控件 |
 
-`html { color-scheme: dark }`（`:root` 内）已加，原生 `<select>` / `<input>` 在深色下不闪白底。
+色块的配方（`color-mix` 叠在 `--bg` 上，改色只改强调变量）：
 
-已知取舍：主按钮白字 on `#0285FF` 实测 3.62:1，低于 AA 正文的 4.5:1，但与原型的取色一致；
-若无障碍审计要求达标，把 `--accent` 改为 `#0070e0`（4.78:1）即可，只改一个变量。
+| 区块 | 配方 | 边 |
+|---|---|---|
+| Current Page | `fg 5%` | `fg 7%` |
+| Capture | 线性渐变 `accent 7% → 13%` | `accent 24%` |
+| Context Selector | `accent 6%` | `accent 14%` |
+| Auto Mode | `auto 10%`（关闭态 `fg 4%`） | `auto 18%` |
+| Recent Captures | `success 7%` | `success 15%` |
+| Contexts 速览 | `success 5%` | `success 11%` |
 
-对照截图由离线预览 harness 产出（`npm run preview` → `preview-dist/{before,after}.png`）。
+`html { color-scheme: dark }`（`:root` 内），原生 `<select>` / `<input>` 深色下不闪白底。
+
+对照截图：`docs/s2-after.png`（简中）· `s2-after-zh-tw.png` · `s2-after-en.png` · `s2-after-draft.png` ·
+`s2-after-context.png`（Context 抽屉展开）· `s2-after-settings.png`；改前为 `docs/s2-before.png`。

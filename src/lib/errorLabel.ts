@@ -1,14 +1,15 @@
 import type { ConnectionStatus } from './types.ts';
 
-const LABELS: Record<ConnectionStatus, string> = {
-  checking: '检查中',
-  connected: '已连接',
-  unreachable: 'GSC 未启动',
-  bad_token: 'Token 无效',
-  cors: 'CORS 未配置',
-  failed: '连接失败',
+/** 连接状态的文案 key；翻译在 `src/i18n/catalog.ts`。 */
+const KEYS: Record<ConnectionStatus, string> = {
+  checking: 'header.checking',
+  connected: 'header.connected',
+  unreachable: 'header.unreachable',
+  bad_token: 'header.badToken',
+  cors: 'header.cors',
+  failed: 'header.failed',
 };
 
-export function statusLabel(status: ConnectionStatus): string {
-  return LABELS[status];
+export function statusKey(status: ConnectionStatus): string {
+  return KEYS[status];
 }

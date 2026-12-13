@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { normalizeHost, originPatternsForHost } from '../auto/rules.ts';
 import type { AutoConfig } from '../auto/types.ts';
+import { useI18n } from '../i18n/context.tsx';
 import { hasOriginPermission, requestOriginPermission } from '../lib/permissions.ts';
 import type { ContextSummary } from '../lib/types.ts';
 
@@ -19,6 +20,7 @@ async function ensurePermissions(host: string): Promise<boolean> {
 }
 
 export default function AutoSettings({ config, contexts, onSave }: Props) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<AutoConfig>(config);
   const [host, setHost] = useState('');
   const [excluded, setExcluded] = useState('');
@@ -32,7 +34,7 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
       setDraft(next);
       setMessage('');
     } catch (error) {
-      setMessage(`保存失败：${String(error)}`);
+      setMessage(t('settings.saveFailed', { error: String(error) }));
     } finally {
       setSaving(false);
     }
@@ -41,15 +43,15 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
   const addAllow = async () => {
     const normalized = normalizeHost(host);
     if (!normalized) {
-      setMessage('域名格式不对，例如 docs.example.com');
+      setMessage(t('settings.hostInvalid'));
       return;
     }
     if (draft.allow.includes(normalized)) {
-      setMessage('该域名已在允许列表');
+      setMessage(t('settings.alreadyAllow'));
       return;
     }
     if (!(await ensurePermissions(normalized))) {
-      setMessage('未授权，域名未添加');
+      setMessage(t('settings.noPermission'));
       return;
     }
     await persist({ ...draft, allow: [...draft.allow, normalized] });
@@ -66,11 +68,11 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
   const addExclude = async () => {
     const normalized = normalizeHost(excluded);
     if (!normalized) {
-      setMessage('域名格式不对');
+      setMessage(t('settings.hostInvalid'));
       return;
     }
     if (draft.exclude.includes(normalized)) {
-      setMessage('该域名已在排除列表');
+      setMessage(t('settings.alreadyExclude'));
       return;
     }
     await persist({ ...draft, exclude: [...draft.exclude, normalized] });
@@ -85,23 +87,25 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
   };
 
   return (
-    <section className="section auto-settings" aria-label="Auto settings">
-      <div className="context-head">
-        <span className="section-label">Auto Mode · 设置</span>
-        <span className="muted">{saving ? '保存中…' : draft.paused ? '已暂停' : '运行中'}</span>
+    <section className="block auto-settings" aria-label={t('settings.autoSection')}>
+      <div className="context-block-head">
+        <span className="block-label block-label--pink">{t('settings.autoSection')}</span>
+        <span className="auto-settings-state">
+          {saving ? t('settings.saving') : draft.paused ? t('settings.paused') : t('settings.running')}
+        </span>
       </div>
 
       <button
-        className="text-button auto-pause"
+        className="link-btn auto-settings-pause"
         type="button"
         onClick={() => void persist({ ...draft, paused: !draft.paused })}
         disabled={saving}
       >
-        {draft.paused ? '恢复自动捕获' : '暂停自动捕获'}
+        {draft.paused ? t('settings.resumeAuto') : t('settings.pauseAuto')}
       </button>
 
       <label className="field">
-        <span className="section-label">允许域名</span>
+        <span className="field-label">{t('settings.allowHosts')}</span>
         <div className="inline-input">
           <input
             className="mono"
@@ -110,12 +114,14 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
             onChange={(event) => setHost(event.target.value)}
             spellCheck={false}
           />
-          <button className="text-button" type="button" onClick={() => void addAllow()} disabled={saving}>添加</button>
+          <button className="text-button" type="button" onClick={() => void addAllow()} disabled={saving}>
+            {t('settings.add')}
+          </button>
         </div>
       </label>
 
       {draft.allow.length === 0 ? (
-        <p className="muted">还没有允许域名。Auto 开启也不会捕获。</p>
+        <p className="fineprint">{t('settings.noAllowYet')}</p>
       ) : (
         <div className="auto-host-list">
           {draft.allow.map((item) => (
@@ -125,20 +131,23 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
                 value={draft.defaultContextByHost[item] ?? ''}
                 onChange={(event) => void setDefaultContext(item, event.target.value)}
                 disabled={saving}
+                aria-label={item}
               >
-                <option value="">无默认 Context</option>
+                <option value="">{t('settings.noDefaultContext')}</option>
                 {contexts.map((context) => (
                   <option value={context.id} key={context.id}>{context.title}</option>
                 ))}
               </select>
-              <button className="text-button" type="button" onClick={() => void removeAllow(item)} disabled={saving}>移除</button>
+              <button className="text-button" type="button" onClick={() => void removeAllow(item)} disabled={saving}>
+                {t('settings.remove')}
+              </button>
             </div>
           ))}
         </div>
       )}
 
       <label className="field auto-exclude">
-        <span className="section-label">排除域名</span>
+        <span className="field-label">{t('settings.excludeHosts')}</span>
         <div className="inline-input">
           <input
             className="mono"
@@ -147,7 +156,9 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
             onChange={(event) => setExcluded(event.target.value)}
             spellCheck={false}
           />
-          <button className="text-button" type="button" onClick={() => void addExclude()} disabled={saving}>添加</button>
+          <button className="text-button" type="button" onClick={() => void addExclude()} disabled={saving}>
+            {t('settings.add')}
+          </button>
         </div>
       </label>
 
@@ -162,15 +173,15 @@ export default function AutoSettings({ config, contexts, onSave }: Props) {
                 onClick={() => void persist({ ...draft, exclude: draft.exclude.filter((value) => value !== item) })}
                 disabled={saving}
               >
-                移除
+                {t('settings.remove')}
               </button>
             </div>
           ))}
         </div>
       )}
 
-      {message && <p className="muted">{message}</p>}
-      <p className="muted note">添加域名时会请求该站权限；只捕获整页，不采选区、表单或密码。</p>
+      {message && <p className="fineprint fineprint--warn">{message}</p>}
+      <p className="fineprint">{t('settings.autoNote')}</p>
     </section>
   );
 }

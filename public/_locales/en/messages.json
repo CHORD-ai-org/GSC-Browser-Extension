@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "GSC — Context Capture" },
+  "extDesc": {
+    "message": "Capture pages, selections and links into your own GSC workspace. Local-first, no cloud middleman."
+  }
+}

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { AutoConfig } from '../auto/types.ts';
+import { LOCALES, LOCALE_LABELS } from '../i18n/catalog.ts';
+import { useI18n } from '../i18n/context.tsx';
 import type { ContextSummary, Settings } from '../lib/types.ts';
 import AutoSettings from './AutoSettings.tsx';
 
@@ -20,6 +22,7 @@ export default function SettingsView({
   contexts,
   onSaveAuto,
 }: Props) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
 
@@ -35,13 +38,14 @@ export default function SettingsView({
 
   return (
     <div className="app">
-      <header className="header">
-        <button className="text-button" type="button" onClick={onBack}>← 返回</button>
-        <span className="wordmark">Settings</span>
+      <header className="header settings-header">
+        <button className="text-button" type="button" onClick={onBack}>{t('settings.back')}</button>
+        <span className="brand-text">{t('settings.title')}</span>
       </header>
-      <form className="section settings" onSubmit={submit}>
+
+      <form className="block settings-form" onSubmit={submit}>
         <label className="field">
-          <span className="section-label">GSC API</span>
+          <span className="field-label">{t('settings.api')}</span>
           <input
             className="mono"
             value={draft.apiBase}
@@ -49,8 +53,9 @@ export default function SettingsView({
             spellCheck={false}
           />
         </label>
+
         <label className="field">
-          <span className="section-label">GSC Web</span>
+          <span className="field-label">{t('settings.web')}</span>
           <input
             className="mono"
             value={draft.webBase}
@@ -58,8 +63,9 @@ export default function SettingsView({
             spellCheck={false}
           />
         </label>
+
         <label className="field">
-          <span className="section-label">PAT（需要 rw）</span>
+          <span className="field-label">{t('settings.pat')}</span>
           <input
             className="mono"
             type="password"
@@ -69,11 +75,26 @@ export default function SettingsView({
             spellCheck={false}
           />
         </label>
-        <button className="primary" type="submit" disabled={saving}>
-          {saving ? '保存中…' : '保存'}
+
+        <label className="field">
+          <span className="field-label">{t('settings.language')}</span>
+          <select
+            value={draft.locale}
+            onChange={(e) => setDraft({ ...draft, locale: e.target.value as Settings['locale'] })}
+          >
+            <option value="auto">{t('settings.languageAuto')}</option>
+            {LOCALES.map((locale) => (
+              <option value={locale} key={locale}>{LOCALE_LABELS[locale]}</option>
+            ))}
+          </select>
+        </label>
+
+        <button className="cta" type="submit" disabled={saving}>
+          {saving ? t('settings.saving') : t('settings.save')}
         </button>
-        <p className="muted note">PAT 只存在本机浏览器存储，不会同步到云端。</p>
+        <p className="fineprint">{t('settings.patNote')}</p>
       </form>
+
       <AutoSettings config={autoConfig} contexts={contexts} onSave={onSaveAuto} />
     </div>
   );

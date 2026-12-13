@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadAutoState, saveAutoConfig } from '../auto/store.ts';
 import { DEFAULT_AUTO_CONFIG, type AutoConfig, type AutoEvent } from '../auto/types.ts';
+import { I18nProvider, useI18n } from '../i18n/context.tsx';
+import { resolveLocale, type Vars } from '../i18n/index.ts';
 import { buildBatchBody, dedupeKey, newIdempotencyKey } from '../lib/capture.ts';
-import { addCaptureRecord, deviceId, lastContextIds, loadCaptureState, setLastContextIds } from '../lib/captureStore.ts';
+import { addCaptureRecord, deviceId, loadCaptureState, setLastContextIds } from '../lib/captureStore.ts';
 import { enqueue, flushQueue, readQueue, type QueuedCapture } from '../lib/queue.ts';
-import { loadContextState, noteContextViewed, type ContextState } from '../lib/contextStore.ts';
+import {
+  loadContextState,
+  noteContextViewed,
+  setRememberLastContext,
+  type ContextState,
+} from '../lib/contextStore.ts';
 import {
   addContextMember,
   createLinkItem,
@@ -17,7 +24,12 @@ import {
 } from '../lib/gsc.ts';
 import { extractFromTab } from '../lib/inject.ts';
 import { pageInfo } from '../lib/page.ts';
-import { hasOriginPermission, originPatternOf, requestOriginPermission, sensitivePath } from '../lib/permissions.ts';
+import {
+  hasOriginPermission,
+  originPatternOf,
+  requestOriginPermission,
+  sensitivePath,
+} from '../lib/permissions.ts';
 import { loadSettings, saveSettings } from '../lib/storage.ts';
 import {
   DEFAULT_SETTINGS,
@@ -25,18 +37,41 @@ import {
   type CaptureRecord,
   type ConnectionStatus,
   type ContextSummary,
+  type PageCaptureState,
   type PageInfo,
   type Settings,
 } from '../lib/types.ts';
 import AutoModeControl from '../ui/AutoModeControl.tsx';
 import CapturePanel from '../ui/CapturePanel.tsx';
+import type { Draft } from '../ui/CapturePreview.tsx';
 import ContextAccess from '../ui/ContextAccess.tsx';
-import CapturePreview, { type Draft } from '../ui/CapturePreview.tsx';
 import ContextPicker from '../ui/ContextPicker.tsx';
 import CurrentPage from '../ui/CurrentPage.tsx';
 import Header from '../ui/Header.tsx';
 import RecentCaptures from '../ui/RecentCaptures.tsx';
 import SettingsView from '../ui/SettingsView.tsx';
+import ShortcutsPanel from '../ui/ShortcutsPanel.tsx';
+
+type Notice = { key: string; vars?: Vars };
+
+function uiLanguage(): string | undefined {
+  try {
+    return chrome.i18n?.getUILanguage?.() ?? navigator.language;
+  } catch {
+    return navigator.language;
+  }
+}
+
+/** 同一页（忽略 hash / 尾斜杠）才合并成同一条状态。 */
+function sameUrl(a: string, b: string): boolean {
+  try {
+    const left = new URL(a);
+    const right = new URL(b);
+    return `${left.origin}${left.pathname}${left.search}` === `${right.origin}${right.pathname}${right.search}`;
+  } catch {
+    return a === b;
+  }
+}
 
 /**
  * 把队列里的条目发给后端。幂等键复用入队时那个（`entry.key`）——
@@ -65,25 +100,46 @@ function resultOf(status: CaptureOutcome['status']): CaptureRecord['result'] {
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const locale = resolveLocale(settings.locale, uiLanguage());
+
+  return (
+    <I18nProvider locale={locale}>
+      <Panel settings={settings} onSettings={setSettings} />
+    </I18nProvider>
+  );
+}
+
+function Panel({
+  settings,
+  onSettings,
+}: {
+  settings: Settings;
+  onSettings: (next: Settings) => void;
+}) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<ConnectionStatus>('checking');
   const [page, setPage] = useState<PageInfo | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const [mode, setMode] = useState<CaptureMode>('page');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('就绪');
+  const [notice, setNotice] = useState<Notice>({ key: 'status.ready' });
 
   const [contexts, setContexts] = useState<ContextSummary[]>([]);
   const [selectedContexts, setSelectedContexts] = useState<string[]>([]);
   const [lastIds, setLastIds] = useState<string[]>([]);
+  const [contextOpen, setContextOpen] = useState(false);
   const [records, setRecords] = useState<CaptureRecord[]>([]);
-  const [contextState, setContextState] = useState<ContextState>({ recentIds: [] });
+  const [contextState, setContextState] = useState<ContextState>({ recentIds: [], remember: true });
   const [related, setRelated] = useState<ItemSummary[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [autoConfig, setAutoConfig] = useState<AutoConfig>(DEFAULT_AUTO_CONFIG);
   const [autoEvents, setAutoEvents] = useState<AutoEvent[]>([]);
+
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   const refresh = useCallback(async (next: Settings) => {
     setStatus('checking');
@@ -97,9 +153,9 @@ export default function App() {
         if (outcome.sent + outcome.skipped > 0) {
           const recordsNow = await loadCaptureState();
           setRecords(recordsNow.records);
-          setMessage(`离线队列已同步 ${outcome.sent + outcome.skipped} 条`);
+          setNotice({ key: 'status.queueSynced', vars: { n: outcome.sent + outcome.skipped } });
         } else if (outcome.remaining > 0) {
-          setMessage(`离线队列仍有 ${outcome.remaining} 条待同步`);
+          setNotice({ key: 'status.queueRemaining', vars: { n: outcome.remaining } });
         }
       }
       const listed = await listContexts(next);
@@ -119,10 +175,10 @@ export default function App() {
         loadAutoState(),
       ]);
       if (!alive) return;
-      setSettings(stored);
+      onSettings(stored);
       setRecords(state.records);
       setLastIds(state.lastContextIds);
-      setSelectedContexts(state.lastContextIds);
+      setSelectedContexts(viewed.remember === false ? [] : state.lastContextIds);
       setContextState(viewed);
       setAutoConfig(auto.config);
       setAutoEvents(auto.events);
@@ -131,11 +187,11 @@ export default function App() {
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs[0];
-      if (alive && tab) setPage(pageInfo(tab.title ?? '', tab.url ?? '', tab.id));
+      if (alive && tab) setPage(pageInfo(tab.title ?? '', tab.url ?? '', tab.id, tab.favIconUrl));
     });
 
     return () => { alive = false; };
-  }, [refresh]);
+  }, [refresh, onSettings]);
 
   useEffect(() => {
     const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
@@ -149,9 +205,9 @@ export default function App() {
     return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
-  const onSave = async (next: Settings) => {
+  const onSaveSettings = async (next: Settings) => {
     await saveSettings(next);
-    setSettings(next);
+    onSettings(next);
     setShowSettings(false);
     await refresh(next);
   };
@@ -160,36 +216,42 @@ export default function App() {
     setMode(nextMode);
     setDraft(null);
     if (!page || !page.supported) {
-      setMessage('当前页面不支持捕获');
+      setNotice({ key: 'status.unsupportedPage' });
       return;
     }
     if (sensitivePath(page.url)) {
-      setMessage('跳过（敏感页）');
+      setNotice({ key: 'status.sensitive' });
       return;
     }
     if (nextMode === 'link') {
       setDraft({ mode: 'link', title: page.title, url: page.url, text: page.url, selected: false });
-      setMessage('已准备好保存链接');
+      setNotice({ key: 'status.readyLink' });
       return;
     }
     if (page.tabId === undefined) {
-      setMessage('无法定位当前标签页');
+      setNotice({ key: 'status.noTab' });
       return;
     }
 
     setPreparing(true);
-    setMessage('正在读取页面…');
+    setNotice({ key: 'status.reading' });
     try {
       const origin = originPatternOf(page.url);
-      if (!origin) throw new Error('不支持的页面地址');
+      if (!origin) throw new Error('unsupported url');
       const granted = await hasOriginPermission(origin);
       if (!granted && !(await requestOriginPermission(origin))) {
-        setMessage('权限未授予');
+        setNotice({ key: 'status.permissionDenied' });
         return;
       }
       const payload = await extractFromTab(page.tabId, nextMode === 'page' ? 'page' : 'selection');
       if (!payload.ok) {
-        setMessage(payload.reason === 'sensitive' ? '跳过（敏感页）' : payload.reason === 'empty' ? '未找到可捕获内容' : '提取失败');
+        setNotice({
+          key: payload.reason === 'sensitive'
+            ? 'status.sensitive'
+            : payload.reason === 'empty'
+              ? 'status.noContent'
+              : 'status.extractFailed',
+        });
         return;
       }
       setDraft({
@@ -199,9 +261,9 @@ export default function App() {
         text: payload.text,
         selected: payload.selected,
       });
-      setMessage('已准备好，确认后捕获');
+      setNotice({ key: 'status.prepared' });
     } catch (error) {
-      setMessage(`读取失败：${String(error)}`);
+      setNotice({ key: 'status.readFailed', vars: { error: String(error) } });
     } finally {
       setPreparing(false);
     }
@@ -210,7 +272,11 @@ export default function App() {
   const confirmCapture = async () => {
     if (!draft || busy) return;
     setBusy(true);
-    setMessage('捕获中…');
+    setNotice({ key: 'status.capturing' });
+
+    const contextTitles = contexts
+      .filter((context) => selectedContexts.includes(context.id))
+      .map((context) => context.title);
 
     /* 离线：不假装成功，直接入队。判据用连接探针的 status（不是 navigator.onLine）——
        后端挂了但网络通时 onLine 为 true，那时排队才是对的。 */
@@ -246,10 +312,12 @@ export default function App() {
         domain: new URL(draft.url).hostname,
         capturedAt: new Date().toISOString(),
         result: 'queued',
+        mode: draft.mode,
+        contextTitles,
       };
       await addCaptureRecord(queuedRecord);
       setRecords((previous) => [queuedRecord, ...previous.filter((r) => r.key !== queuedRecord.key)].slice(0, 20));
-      setMessage(`已存入离线待同步队列（${pending} 条待同步）`);
+      setNotice({ key: 'status.offlineQueued', vars: { n: pending } });
       setBusy(false);
       return;
     }
@@ -294,7 +362,7 @@ export default function App() {
         const write = await addContextMember(settings, contextId, itemId, newIdempotencyKey());
         if (!write.ok) contextFailures += 1;
       }
-      if (contextFailures === 0) await setLastContextIds(selectedContexts);
+      if (contextFailures === 0 && contextState.remember !== false) await setLastContextIds(selectedContexts);
     }
 
     const record: CaptureRecord = {
@@ -305,34 +373,54 @@ export default function App() {
       capturedAt: new Date().toISOString(),
       result: resultOf(outcome.status),
       itemId,
+      mode: draft.mode,
+      contextTitles,
     };
     await addCaptureRecord(record);
     setRecords((previous) => [record, ...previous.filter((r) => r.key !== record.key)].slice(0, 20));
 
     if (outcome.status === 'captured') {
-      setMessage(contextFailures ? `已捕获，但 ${contextFailures} 个 Context 关联失败` : '已捕获');
+      setNotice(
+        contextFailures
+          ? { key: 'status.capturedContextFailed', vars: { n: contextFailures } }
+          : { key: 'status.captured' },
+      );
       setDraft(null);
     } else if (outcome.status === 'skipped') {
-      setMessage('跳过（内容未变）');
+      setNotice({ key: 'status.skipped' });
       setDraft(null);
     } else if (outcome.status === 'rate_limited') {
-      setMessage(`限流中，请 ${outcome.retryAfter ?? 60} 秒后再试`);
+      setNotice({ key: 'status.rateLimited', vars: { n: outcome.retryAfter ?? 60 } });
     } else {
-      setMessage(outcome.error ? `捕获失败：${outcome.error}` : '捕获失败');
+      setNotice(
+        outcome.error
+          ? { key: 'status.failedReason', vars: { error: outcome.error } }
+          : { key: 'status.failed' },
+      );
     }
 
     setBusy(false);
   };
 
   const toggleContext = (id: string) => {
-    setSelectedContexts((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+    setSelectedContexts((previous) => previous.includes(id)
+      ? previous.filter((item) => item !== id)
+      : [...previous, id]);
   };
 
   const clearDefault = async () => {
     await setLastContextIds([]);
     setLastIds([]);
-    setSelectedContexts([]);
-    setMessage('已清除默认 Context');
+    setNotice({ key: 'status.clearDefaultDone' });
+  };
+
+  const changeRemember = async (remember: boolean) => {
+    const next = await setRememberLastContext(remember);
+    setContextState(next);
+    if (!remember) {
+      await setLastContextIds([]);
+      setLastIds([]);
+    }
   };
 
   const toggleAuto = async () => {
@@ -341,9 +429,43 @@ export default function App() {
     setAutoConfig(next);
   };
 
+  const togglePause = async () => {
+    const next = { ...autoConfig, paused: !autoConfig.paused };
+    await saveAutoConfig(next);
+    setAutoConfig(next);
+  };
+
   const saveAuto = async (next: AutoConfig) => {
     await saveAutoConfig(next);
     setAutoConfig(next);
+  };
+
+  const allowHost = async () => {
+    const host = page?.hostname;
+    if (!host) return;
+    const pattern = page ? originPatternOf(page.url) : null;
+    if (pattern && !(await hasOriginPermission(pattern))) {
+      if (!(await requestOriginPermission(pattern))) {
+        setNotice({ key: 'status.permissionDenied' });
+        return;
+      }
+    }
+    await saveAuto({
+      ...autoConfig,
+      enabled: true,
+      allow: autoConfig.allow.includes(host) ? autoConfig.allow : [...autoConfig.allow, host],
+      exclude: autoConfig.exclude.filter((item) => item !== host),
+    });
+  };
+
+  const excludeHost = async () => {
+    const host = page?.hostname;
+    if (!host) return;
+    await saveAuto({
+      ...autoConfig,
+      exclude: autoConfig.exclude.includes(host) ? autoConfig.exclude : [...autoConfig.exclude, host],
+      allow: autoConfig.allow.filter((item) => item !== host),
+    });
   };
 
   const selectContext = async (id: string) => {
@@ -373,11 +495,64 @@ export default function App() {
     void chrome.tabs.create({ url: `${settings.webBase.replace(/\/+$/, '')}${path}` });
   };
 
+  /* 快捷键真的能用，不是装饰；输入框里不抢键。 */
+  const handlers = useRef({ prepare, confirmCapture });
+  handlers.current = { prepare, confirmCapture };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(target && (
+        target.tagName === 'INPUT'
+        || target.tagName === 'TEXTAREA'
+        || target.tagName === 'SELECT'
+        || target.isContentEditable
+      ));
+      const mod = event.metaKey || event.ctrlKey;
+
+      if (mod && event.key === 'Enter') {
+        event.preventDefault();
+        if (draft) void handlers.current.confirmCapture();
+        else void handlers.current.prepare(mode);
+        return;
+      }
+      if (mod && (event.key === 'k' || event.key === 'K')) {
+        event.preventDefault();
+        setContextOpen(true);
+        return;
+      }
+      if (mod && event.key === ',') {
+        event.preventDefault();
+        setShowSettings(true);
+        return;
+      }
+      if (!typing && !mod && (event.key === '1' || event.key === '2' || event.key === '3')) {
+        event.preventDefault();
+        const nextMode: CaptureMode = event.key === '1' ? 'page' : event.key === '2' ? 'selection' : 'link';
+        void handlers.current.prepare(nextMode);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [draft, mode]);
+
+  const pageState = useMemo<PageCaptureState>(() => {
+    if (!page || !page.supported) return 'not_captured';
+    if (page.hostname && autoConfig.exclude.includes(page.hostname)) return 'excluded';
+    const record = records.find((item) => sameUrl(item.url, page.url));
+    if (!record) return 'not_captured';
+    if (record.result === 'queued') return 'queued';
+    if (record.result === 'draft') return 'draft';
+    if (record.result === 'saved' || record.result === 'promoted' || record.result === 'duplicate') return 'captured';
+    return 'not_captured';
+  }, [page, records, autoConfig.exclude]);
+
   if (showSettings) {
     return (
       <SettingsView
         settings={settings}
-        onSave={onSave}
+        onSave={onSaveSettings}
         onBack={() => setShowSettings(false)}
         autoConfig={autoConfig}
         contexts={contexts}
@@ -386,8 +561,10 @@ export default function App() {
     );
   }
 
-  const contextTitles = contexts.filter((c) => selectedContexts.includes(c.id)).map((c) => c.title);
-  const canCapture = Boolean(draft) && !busy && !preparing && status === 'connected';
+  const contextTitles = contexts
+    .filter((context) => selectedContexts.includes(context.id))
+    .map((context) => context.title);
+  const canCapture = Boolean(draft) && !busy && !preparing;
   const recentRank = (id: string) => {
     const index = contextState.recentIds.indexOf(id);
     return index < 0 ? Number.MAX_SAFE_INTEGER : index;
@@ -396,30 +573,59 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header status={status} onSettings={() => setShowSettings(true)} />
-      <CurrentPage page={page} />
-      <AutoModeControl
-        config={autoConfig}
-        lastEvent={autoEvents[0]}
-        onToggle={() => void toggleAuto()}
-        onOpenSettings={() => setShowSettings(true)}
+      <Header
+        status={status}
+        hasToken={Boolean(settings.token.trim())}
+        shortcutsOpen={shortcutsOpen}
+        onToggleShortcuts={() => setShortcutsOpen((open) => !open)}
+        onSettings={() => setShowSettings(true)}
       />
-      <CapturePanel mode={mode} onMode={(next) => void prepare(next)} />
-      {draft && <CapturePreview draft={draft} contextTitles={contextTitles} />}
+
+      {shortcutsOpen && <ShortcutsPanel onClose={() => setShortcutsOpen(false)} />}
+
+      <CurrentPage page={page} state={pageState} />
+
+      <CapturePanel
+        mode={mode}
+        onMode={(next) => void prepare(next)}
+        draft={draft}
+        contextTitles={contextTitles}
+        notice={t(notice.key, notice.vars)}
+        busy={busy}
+        canCapture={canCapture}
+        onCapture={() => void confirmCapture()}
+      />
+
       <ContextPicker
         contexts={contexts}
         selectedIds={selectedContexts}
         lastIds={lastIds}
+        remember={contextState.remember !== false}
+        open={contextOpen}
+        onOpenChange={setContextOpen}
         onToggle={toggleContext}
         onClearDefault={() => void clearDefault()}
+        onRememberChange={(next) => void changeRemember(next)}
+        searchRef={searchRef}
       />
-      <div className="action-row">
-        <p className={`status-line ${busy ? 'status-line--busy' : ''}`} role="status" aria-live="polite">{message}</p>
-        <button className="primary" type="button" disabled={!canCapture} onClick={() => void confirmCapture()}>
-          {busy ? '捕获中…' : '捕获到 GSC'}
-        </button>
-      </div>
-      <RecentCaptures records={records} onOpen={openRecord} />
+
+      <AutoModeControl
+        config={autoConfig}
+        lastEvent={autoEvents[0]}
+        host={page?.hostname ?? ''}
+        onToggle={() => void toggleAuto()}
+        onTogglePause={() => void togglePause()}
+        onAllowHost={() => void allowHost()}
+        onExcludeHost={() => void excludeHost()}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+
+      <RecentCaptures
+        records={records}
+        onOpen={openRecord}
+        onManage={() => void chrome.tabs.create({ url: `${settings.webBase.replace(/\/+$/, '')}/raw` })}
+      />
+
       <ContextAccess
         contexts={visibleContexts}
         selectedId={contextState.selectedId}

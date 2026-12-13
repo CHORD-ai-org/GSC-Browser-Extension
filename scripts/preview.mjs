@@ -60,18 +60,19 @@ const shell = `
   }
 `;
 
-const htmlFor = (view) => `<!doctype html>
-<html lang="zh-CN">
+const htmlFor = (locale, view) => `<!doctype html>
+<html lang="${locale}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GSC Side Panel — preview${rev ? ` (${rev})` : ''}${view ? ` · ${view}` : ''}</title>
+    <title>GSC Side Panel — preview${rev ? ` (${rev})` : ''} · ${locale}${view ? ` · ${view}` : ''}</title>
     <style>${css}</style>
     <style>${shell}</style>
   </head>
   <body>
     <div id="root" class="panel"></div>
-    ${view ? `<script>window.__GSC_PREVIEW_VIEW__='${view}';</script>` : ''}<script>${js}</script>
+    <script>window.__GSC_PREVIEW_LOCALE__='${locale}';${view ? `window.__GSC_PREVIEW_VIEW__='${view}';` : ''}</script>
+    <script>${js}</script>
   </body>
 </html>
 `;
@@ -80,13 +81,21 @@ const outDir = join(root, 'preview-dist');
 mkdirSync(outDir, { recursive: true });
 
 const base = outName.replace(/\.html$/, '');
-const variants = [['', ''], ['draft', '.draft'], ['settings', '.settings']];
-for (const [view, suffix] of variants) {
+const variants = [
+  ['zh-CN', '', ''],
+  ['zh-CN', 'draft', '.draft'],
+  ['zh-CN', 'context', '.context'],
+  ['zh-CN', 'settings', '.settings'],
+  ['zh-TW', '', '.zh-tw'],
+  ['en-US', '', '.en'],
+];
+for (const [locale, view, suffix] of variants) {
   const file = join(outDir, `${base}${suffix}.html`);
-  writeFileSync(file, htmlFor(view));
-  console.log(`✓ ${file}（${(Buffer.byteLength(htmlFor(view)) / 1024).toFixed(0)} KB${rev ? ` · styles from ${rev}` : ''}${suffix ? ` · ${view}` : ''}）`);
+  const html = htmlFor(locale, view);
+  writeFileSync(file, html);
+  console.log(`✓ ${file}（${(Buffer.byteLength(html) / 1024).toFixed(0)} KB · ${locale}${view ? ` · ${view}` : ''}${rev ? ` · styles from ${rev}` : ''}）`);
 }
 
 if (args.includes('--open')) {
-  writeFileSync(join(outDir, 'index.html'), htmlFor(''));
+  writeFileSync(join(outDir, 'index.html'), htmlFor('zh-CN', ''));
 }

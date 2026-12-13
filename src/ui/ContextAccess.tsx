@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/context.tsx';
 import { gscLink, itemPath } from '../lib/contextLinks.ts';
 import type { ItemSummary } from '../lib/gsc.ts';
 import type { ContextSummary } from '../lib/types.ts';
@@ -19,44 +20,49 @@ export default function ContextAccess({
   webBase,
   onSelect,
 }: Props) {
+  const { t, n } = useI18n();
+
   const open = (path: string) => {
     void chrome.tabs.create({ url: gscLink(webBase, path) });
   };
 
   return (
-    <section className="section" aria-label="Context access">
-      <div className="context-head">
-        <span className="section-label">Contexts · 最近使用</span>
-        <button className="text-button" type="button" onClick={() => open('/contexts')}>查看全部</button>
+    <section className="block block--contexts" aria-label={t('contexts.label')}>
+      <div className="context-block-head">
+        <span className="block-label block-label--green">{t('contexts.label')}</span>
+        <button className="link-btn" type="button" onClick={() => open('/contexts')}>
+          {t('contexts.viewAll')}
+        </button>
       </div>
+
       {contexts.length === 0 ? (
-        <p className="muted">GSC 中还没有 Context。</p>
+        <p className="recent-empty">{t('contexts.empty')}</p>
       ) : (
-        <div className="context-access-list">
+        <div className="contexts-list">
           {contexts.map((context) => (
             <div
-              className={`context-access-row ${selectedId === context.id ? 'context-access-row--active' : ''}`}
+              className={`contexts-row ${selectedId === context.id ? 'contexts-row--active' : ''}`}
               key={context.id}
             >
-              <div className="context-access-line">
-                <button className="context-access-main" type="button" onClick={() => onSelect(context.id)}>
-                  <span className="context-access-title">{context.title}</span>
-                  <span className="context-access-subject muted">{context.subject}</span>
-                </button>
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => open(`/contexts/${encodeURIComponent(context.id)}`)}
-                >
-                  在 GSC 打开
-                </button>
-              </div>
+              <button className="contexts-main" type="button" onClick={() => onSelect(context.id)}>
+                <span className="contexts-title">{context.title}</span>
+                <span className="contexts-subject">{context.subject}</span>
+              </button>
+              <span className="contexts-count">{n(context.member_ids.length)}</span>
+              <button
+                className="link-btn"
+                type="button"
+                onClick={() => open(`/contexts/${encodeURIComponent(context.id)}`)}
+              >
+                {t('contexts.open')}
+              </button>
+
               {selectedId === context.id && (
                 <div className="related-list">
                   {relatedLoading ? (
-                    <span className="muted">加载资源…</span>
+                    <span className="related-empty">{t('contexts.loading')}</span>
                   ) : related.length === 0 ? (
-                    <span className="muted">这个 Context 还没有材料</span>
+                    <span className="related-empty">{t('contexts.noItems')}</span>
                   ) : (
                     related.map((item) => (
                       <button
@@ -66,7 +72,7 @@ export default function ContextAccess({
                         onClick={() => open(`${itemPath(item.type)}${encodeURIComponent(item.id)}`)}
                       >
                         <span className="related-title">{item.title}</span>
-                        <span className="mono">{item.type}</span>
+                        <span className="related-type">{item.type}</span>
                       </button>
                     ))
                   )}

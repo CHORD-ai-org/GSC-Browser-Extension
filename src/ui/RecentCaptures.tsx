@@ -1,52 +1,93 @@
-import type { CaptureRecord } from '../lib/types.ts';
+import { useI18n } from '../i18n/context.tsx';
+import type { CaptureMode, CaptureRecord } from '../lib/types.ts';
 
-function relativeTime(iso: string): string {
-  const delta = Date.now() - new Date(iso).getTime();
-  const minutes = Math.floor(delta / 60_000);
-  if (minutes < 1) return '刚刚';
-  if (minutes < 60) return `${minutes} 分钟前`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
-  return `${Math.floor(hours / 24)} 天前`;
-}
-
-/* 文案照原型 ChromeSidePanel 的词表，不自创。 */
-const RESULT_LABEL: Record<CaptureRecord['result'], string> = {
-  saved: '已入库',
-  duplicate: '已去重跳过',
-  queued: '待同步队列',
-  unclassified: '暂不归类',
-  draft: '草稿待整理',
-  promoted: '已转正入库',
-  failed: '失败',
-  rate_limited: '限流',
+const RESULT_KEY: Record<CaptureRecord['result'], string> = {
+  saved: 'result.saved',
+  duplicate: 'result.duplicate',
+  queued: 'result.queued',
+  unclassified: 'result.unclassified',
+  draft: 'result.draft',
+  promoted: 'result.promoted',
+  failed: 'result.failed',
+  rate_limited: 'result.rateLimited',
 };
+
+const MODE_KEY: Record<CaptureMode, string> = {
+  page: 'recent.modePage',
+  selection: 'recent.modeSelection',
+  link: 'recent.modeLink',
+};
+
+function toneOf(record: CaptureRecord): string {
+  if (record.result === 'saved' || record.result === 'promoted') return 'ok';
+  if (record.result === 'duplicate') return 'muted';
+  if (record.result === 'queued' || record.result === 'draft') return 'warn';
+  if (record.result === 'failed' || record.result === 'rate_limited') return 'bad';
+  return 'muted';
+}
 
 type Props = {
   records: CaptureRecord[];
   onOpen: (record: CaptureRecord) => void;
+  onManage: () => void;
 };
 
-export default function RecentCaptures({ records, onOpen }: Props) {
+export default function RecentCaptures({ records, onOpen, onManage }: Props) {
+  const { t, n, ago, locale } = useI18n();
+
   return (
-    <section className="section" aria-label="Recent captures">
-      <div className="section-label">Recent captures</div>
+    <section className="block block--recent" aria-label={t('recent.label')}>
+      <div className="recent-head">
+        <span className="block-label block-label--green">{t('recent.label')}</span>
+        {records.length > 0 && <span className="recent-count">{t('recent.count', { n: n(records.length) })}</span>}
+      </div>
+
       {records.length === 0 ? (
-        <p className="muted">还没有捕获记录。</p>
+        <p className="recent-empty">{t('recent.empty')}</p>
       ) : (
-        <div className="recent-list">
-          {records.map((record) => (
-            <button className="recent-row" type="button" key={record.key} onClick={() => onOpen(record)}>
-              <span className="recent-title">{record.title}</span>
-              <span className="recent-meta">
-                <span className="mono">{record.domain}</span>
-                <span className="muted">{relativeTime(record.capturedAt)}</span>
-                <span className={`result result--${record.result}`}>{RESULT_LABEL[record.result]}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <ul className="recent-list">
+          {records.slice(0, 5).map((record) => {
+            const mode = record.auto
+              ? t('recent.modeAuto')
+              : t(MODE_KEY[record.mode ?? 'page']);
+            const contexts = record.contextTitles?.length
+              ? record.contextTitles.join(locale === 'en-US' ? ', ' : '、')
+              : t('context.uncategorizedShort');
+
+            return (
+              <li key={record.key}>
+                <button
+                  type="button"
+                  className="recent-row"
+                  onClick={() => onOpen(record)}
+                  title={`${record.title} · ${record.domain} · ${t(RESULT_KEY[record.result])}`}
+                >
+                  <span className="recent-line">
+                    <span className="recent-mode">[{mode}]</span>
+                    <span className="recent-title">{record.title}</span>
+                    <span className={`recent-dot recent-dot--${toneOf(record)}`} aria-hidden="true" />
+                  </span>
+                  <span className="recent-detail">
+                    <span className="recent-contexts">{contexts}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{ago(record.capturedAt)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className={`recent-status recent-status--${toneOf(record)}`}>
+                      {t(RESULT_KEY[record.result])}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
+
+      <div className="recent-foot">
+        <button type="button" className="link-btn" onClick={onManage}>
+          {t('recent.manage')}
+        </button>
+      </div>
     </section>
   );
 }
