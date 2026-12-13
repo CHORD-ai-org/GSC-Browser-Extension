@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { formatNumber, relativeTime, translate, type Locale, type Vars } from './index.ts';
 
 export type I18n = {
@@ -24,6 +24,11 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
     n: (value) => formatNumber(locale, value),
     ago: (iso) => relativeTime(locale, iso),
   }), [locale]);
+
+  /* 让屏幕阅读器/断行按真实界面语言走，而不是 index.html 里写死的 zh-CN。 */
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
