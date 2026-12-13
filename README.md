@@ -22,10 +22,12 @@ Current: **Manual Capture + Auto Mode + Context Access**.
 - Auto safeguards: 2s debounce, 1-slot queue, 10/min token bucket, 429 `Retry-After`, password-field and sensitive-path skip.
 - Working keyboard flow: `1`/`2`/`3` switch capture mode, `⌘/Ctrl+Enter` capture, `⌘/Ctrl+K`
   opens the Context drawer, `⌘/Ctrl+,` opens settings; a collapsible reference panel lists them.
-- Visual language from the `/extension` prototype (option A): dark surface, one tinted rounded
-  **block per section** (neutral page / blue capture / blue context / pink Auto Mode / green recent),
-  pill segmented control with icons, `#2f8cff` primary action, colored status dots.
-  Tokens live in `src/sidepanel/styles.css`; no component hardcodes a color.
+- Visual language: **black-and-white liquid glass** on the prototype's block structure — one rounded
+  translucent block per section, layered over a near-black backdrop with soft light pools,
+  `backdrop-filter` blur, a specular top edge and inner/outer shadows. No hue anywhere: states are
+  carried by luminance (solid / mid / hollow dots), weight and copy, not color. The primary action is
+  a white glass pill with black text. All of it lives in `src/sidepanel/styles.css` as tokens; no
+  component hardcodes a color.
 
 ## Setup
 

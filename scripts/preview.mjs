@@ -43,20 +43,22 @@ const bundle = await build({
 const js = bundle.outputFiles[0].text.replace(/<\/script>/g, '<\\/script>');
 
 const shell = `
-  html, body { background: #07090c; }
+  html, body { background-color: #06070a; }
   body {
     display: flex;
     justify-content: center;
-    padding: 28px 20px;
+    padding: 26px 20px;
     min-height: 100vh;
   }
+  /* 面板本身透一点，好让 body 的光斑透上来被玻璃块折射 */
   #root.panel {
     width: 340px;
-    height: 760px;
+    height: 780px;
     overflow-y: auto;
-    background: var(--bg);
-    border: 1px solid #262c37;
-    border-radius: 12px;
+    background: rgba(6, 7, 10, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
   }
 `;
 

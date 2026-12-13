@@ -331,38 +331,54 @@ Quiet, precise, minimal, and technically mature.
 旧文档的「Prefer 1px neutral borders」「monochrome」两条**不再适用于 side panel**。
 保留它们作为**设置页/高密度列表**的次级规则（那里单色更耐读）——这条是我的建议，你可以否掉。
 
-### 落地状态（2026-12-13 第二版：逐块对齐原型）
+### 落地状态（2026-12-13 第三版：黑白 Liquid Glass，最终采用）
 
-第一版把面板做成了「统一深色卡片堆栈」，与原型不符——原型是**每段一个带色调的圆角色块**
-（页/捕获/Context 蓝、Auto 粉、Recent 绿），且顶栏是 logo + 账户 + 连接 + 快捷键 + 设置五个点。
-第二版按原型重做，令牌如下（全部在 `src/sidepanel/styles.css`，组件零硬编码色值）：
+创始人定调：**黑白 + liquid glass**。第三版把第二版的蓝/粉/绿全部抽掉，只留明度层级，
+质感换成毛玻璃。结构仍是原型的六个块，所以组件代码不需要改——`--accent` / `--auto` /
+`--success` 这些旧变量保留为**别名，统一映射到白**，只换 `styles.css` 里的配方。
 
 | 令牌 | 值 | 用途 |
 |---|---|---|
-| `--bg` | `#0b0d10` | 面板底（比第一版更深，色块才浮得起来） |
-| `--surface` | `#11141a` | inset well / 抽屉 / 输入框底 |
-| `--border` / `--border-strong` | `#232936` / `#333c4d` | 边框 / 悬停与 kbd 描边 |
-| `--fg` | `#e8eaed` | 主文字 |
-| `--muted` | `#9aa0a6` | 次要文字 |
-| `--faint` | `#828b9b` | 标签 / 元信息（≥4.5:1） |
-| `--accent` / `--accent-active` | `#0f6fe6` / `#0a5ecf` | CTA、分段选中（原型 `#0285FF` 的深色可读版：白字 4.73:1） |
-| `--accent-soft` | `#7cc0ff` | 深色下的强调文字 / 聚焦环 |
-| `--auto` / `--auto-active` | `#f28db6` / `#be366f` | Auto Mode 活跃 |
-| `--success` / `--pending` / `--error` | `#4ade80` / `#fbbf24` / `#f87171` | 状态点 / 状态文字 |
-| `--radius-block` / `--radius-well` / `--radius-control` | `12px` / `10px` / `8px` | 色块 / well/CTA / 控件 |
+| `--bg` | `#06070a` | 近黑底（其上叠 4 层白光斑） |
+| `--ink` / `--muted` / `--faint` | `#f4f5f7` / `#a8acb4` / `#83878f` | 主 / 次 / 元信息文字 |
+| `--glass-1…4` | 白 3.5% / 6% / 9% / 13% | 四档玻璃亮层（well → hover → active → 强调） |
+| `--glass-border` / `-strong` | 白 10% / 18% | 玻璃描边 |
+| `--glass-edge` | 白 40% | 块顶那一道高光 |
+| `--tone-strong` / `--mid` / `--soft` | 白 / 白 72% / 白 46% | 状态的三个明度档 |
+| `--radius-block` / `-well` / `-control` | 16 / 12 / 10px | 块 / 凹槽 / 控件 |
+| `--blur` | 20px | 玻璃模糊半径 |
 
-色块的配方（`color-mix` 叠在 `--bg` 上，改色只改强调变量）：
+玻璃配方（每个块）：
 
-| 区块 | 配方 | 边 |
+```css
+background: linear-gradient(157deg, var(--tint-strong), var(--tint-weak));
+backdrop-filter: blur(var(--blur)) saturate(115%);
+border: 1px solid var(--glass-border);
+box-shadow: 0 10px 28px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12);
+/* ::before 再画一条 1px 顶边高光 */
+```
+
+块亮层：页 8.5%→3%、捕获 12.5%→4.5%（描边加强）、Context 9%→3.5%、
+Auto 开启 14%→5%（关闭 5%→2%）、Recent 7%→2.5%、Contexts 5.5%→2%。
+
+**黑白下的状态编码**（没有颜色可用，靠形状与明度）：
+
+| 状态 | 圆点 | 文字 |
 |---|---|---|
-| Current Page | `fg 5%` | `fg 7%` |
-| Capture | 线性渐变 `accent 7% → 13%` | `accent 24%` |
-| Context Selector | `accent 6%` | `accent 14%` |
-| Auto Mode | `auto 10%`（关闭态 `fg 4%`） | `auto 18%` |
-| Recent Captures | `success 7%` | `success 15%` |
-| Contexts 速览 | `success 5%` | `success 11%` |
+| 已入库 / 已转正 | 实心白 + 6px 外发光 | 白（最亮） |
+| 待同步 / 草稿 | 实心白 72% | 白 72% |
+| 失败 / 限流 | **空心环**（1.5px 白描边） | 白 + 600 |
+| 已去重 / 未捕获 | 实心白 46% | faint |
 
-`html { color-scheme: dark }`（`:root` 内），原生 `<select>` / `<input>` 深色下不闪白底。
+主按钮 = 白玻璃：`linear-gradient(180deg,#fff,#dedede)` + 黑字 `#08090b`，
+白底黑字 20:1，hover 只提亮不换色；禁用态退化成 3.5% 白玻璃。
+次级选中（分段控件 / 开关）同样用「白底黑字、关闭态黑底白字」表达，不引入色相。
 
-对照截图：`docs/s2-after.png`（简中）· `s2-after-zh-tw.png` · `s2-after-en.png` · `s2-after-draft.png` ·
-`s2-after-context.png`（Context 抽屉展开）· `s2-after-settings.png`；改前为 `docs/s2-before.png`。
+贴顶 Header 是半透明玻璃条（`rgba(10,11,14,.88→.52)` + blur 16px）。
+老内核不支持 `backdrop-filter` 时用 `@supports not (...)` 退化为不透明近黑，不会变糊。
+
+站点图标统一 `filter: grayscale(1)`——否则整屏就它一个彩色；缺图标时回落中性玻璃首字母块。
+
+对照截图：`docs/s2-after.png`（简中）· `s2-after-zh-tw.png` · `s2-after-en.png` ·
+`s2-after-draft.png`（白玻璃 CTA）· `s2-after-context.png`（抽屉）· `s2-after-settings.png`；
+改前为 `docs/s2-before.png`。
