@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# release artifacts must keep exact bytes
+*.zip binary
+release/*.sha256 text eol=lf
