@@ -9,6 +9,7 @@
  * 3. zip 根目录直接是 manifest.json（不多一层文件夹，否则 CWS 报「清单不可读」）
  * 4. 打印文件数、解压体积、zip 体积
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -211,6 +212,11 @@ const raw = readFileSync(zipPath);
 const zipSize = statSync(zipPath).size;
 const unpacked = files.reduce((sum, file) => sum + statSync(file).size, 0);
 
+/* 发布产物带校验和：仓库里存的是二进制，至少要能证明「这个 zip 没被改过」 */
+const sha256 = createHash('sha256').update(raw).digest('hex');
+const checksumName = `${zipName}.sha256`;
+writeFileSync(join(releaseDir, checksumName), `${sha256}  ${zipName}\n`);
+
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 const manifestNotes = [];
 manifestNotes.push(manifest.version);
@@ -226,6 +232,7 @@ for (const entry of localized) {
   console.log(`  文案     ${entry.locale.padEnd(6)} ${entry.name} · 描述 ${entry.description.length}/${DESCRIPTION_MAX}`);
 }
 console.log(`  输出     ${zipPath}`);
+console.log(`  校验和   ${sha256.slice(0, 16)}… → ${checksumName}`);
 for (const note of notes) console.log(`  备注     ${note}`);
 
 if (unpacked > 2 * 1024 * 1024) {

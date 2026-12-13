@@ -37,7 +37,11 @@ Thumbs.db
 
 # preview harness output
 preview-dist/
-release/
+
+# release artifacts: only the packaged zip + its checksum are tracked
+release/*
+!release/gsc-extension-*.zip
+!release/gsc-extension-*.zip.sha256
 
 # WorkBuddy session artifact
 *.miora
