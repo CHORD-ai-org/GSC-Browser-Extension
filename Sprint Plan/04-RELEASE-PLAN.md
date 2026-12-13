@@ -1,7 +1,9 @@
 # 04 — 发布计划（Chrome Web Store）
 
-Status: `PROPOSED` — 2026-12-11。
+Status: `PROPOSED` — 2026-12-11（2026-12-13 校正文案）。
 前置：`03-PACKAGE-PLAN.md` 完成（有可复现的 zip）。
+
+> 团队排期、分工、风险登记与提审 checklist 见 **`docs/chrome-web-store-roadmap.md`**（本文只保留策略与点击顺序）。
 
 ## 1. 发布前必须解决的三件事
 
@@ -46,9 +48,9 @@ CWS 的审核员会逐条看这些。空着或写「为了更好体验」会被�
 |---|---|
 | `sidePanel` | The extension's entire UI is the side panel; it has no popup. |
 | `storage` | Stores the user's GSC endpoint + access token locally in `chrome.storage.local`. Nothing leaves the device except to the user's own GSC endpoint. |
-| `tabs` | Reads the active tab's title and URL so the user knows what they are about to capture. |
+| `tabs` | Reads the active tab's title, URL and favicon so the panel can show which page the user is about to capture. The extension never enumerates other tabs or browsing history. |
 | `scripting` | Injects the readability extractor into the page **only after the user clicks capture**, and only for the tab they are on. |
-| `webNavigation` | Detects full page loads so Auto Mode can decide whether the current page is eligible. |
+| `webNavigation` | Detects main-frame commits, including in-page (SPA) navigations that `tabs.onUpdated` does not report, so Auto Mode sees the new URL on hosts the user has explicitly allowed. `frameId !== 0` events are ignored. |
 | `<all_urls>`（optional） | Requested **per domain at runtime**, never granted up front. Needed because the user decides which sites to capture from; the extension cannot know the list in advance. |
 
 **关键区分**：`<all_urls>` 放在 `optional_host_permissions` 而不是 `permissions`——这决定了审核是"问一句"还是"深查"。
